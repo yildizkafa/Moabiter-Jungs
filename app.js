@@ -113,6 +113,7 @@ function makePlan(key, off) {   // off: ohne Verbindung, dann für alle gleich a
   return { i: out, at: Date.now(), ...(off ? { off: true } : {}) };
 }
 async function ensurePlan(key) {
+  const fix = CFG.fest?.[key]; if (fix && !game(key).r.length) { mem.plans[key] = { i: fix, at: 1 }; addUsed(fix); save(); return; }   // fest vorgegebene Runde
   if (mem.plans[key] && (!mem.plans[key].off || game(key).r.length)) return;
   try { await pull(); if (!mem.plans[key] || mem.plans[key].off) { mem.plans[key] = makePlan(key); addUsed(mem.plans[key].i); await post(); await new Promise(r => setTimeout(r, 1200)); await pull(); } }
   catch { if (!mem.plans[key]) mem.plans[key] = makePlan(key, true); }
