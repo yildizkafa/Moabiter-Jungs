@@ -146,20 +146,11 @@ map.on("move zoom", drawMini);
 const pad = () => ({ paddingTopLeft: [40, 150], paddingBottomRight: [40, 120] });
 const icon = (cls, size, html = "") => L.divIcon({ className: cls, iconSize: [size, size], html });
 const items = L.layerGroup().addTo(map);
-let pin = null, saved = [null, null, null], round = "", puzzles = [], idx = 0, playing = false;
+let pin = null, round = "", puzzles = [], idx = 0, playing = false;
 
 const toast = text => { const t = $("toast"); t.textContent = text; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); };
 const show = view => { playing = view === "play"; document.body.classList.toggle("playing", playing); $("top").hidden = view === "panel"; $("play").hidden = view !== "play"; $("mini").hidden = view !== "play"; $("reveal").hidden = view !== "reveal"; $("panel").hidden = view !== "panel"; if (view === "panel") $("panel").scrollTop = 0; };
 const wrap = ll => L.latLng(ll.lat, ((ll.lng + 180) % 360 + 360) % 360 - 180);
-
-/* Merkpunkte A, B, C: Ausschnitt speichern und wieder hinspringen */
-const flags = L.layerGroup().addTo(map);
-const drawMarks = () => { const box = $("marks"); box.replaceChildren(); flags.clearLayers();
-  saved.forEach((v, i) => { const name = "ABC"[i];
-    box.append(el("button", { type: "button", textContent: name, className: v ? "set" : "", ariaLabel: v ? "Zu Merkpunkt " + name : "Ausschnitt als " + name + " merken", onclick: () => {
-      if (v) map.setView(v.at, v.zoom, { animate: true }); else { saved[i] = { at: map.getCenter(), zoom: map.getZoom() }; toast(name + " gemerkt. Erneut tippen springt hierher zurück."); drawMarks(); } } }));
-    if (v) L.marker(v.at, { icon: icon("flag", 26, name), interactive: false }).addTo(flags); });
-  if (saved.some(Boolean)) box.append(el("button", { type: "button", textContent: "×", className: "clear", ariaLabel: "Merkpunkte löschen", onclick: () => { saved = [null, null, null]; drawMarks(); } })); };
 
 const setPin = ll => { pin?.remove(); pin = ll && L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], html: '<div class="pin"></div>' }), interactive: false }).addTo(items); $("submit").disabled = !ll; };
 map.on("click", e => { if (playing && Date.now() > hold.quiet) setPin(e.latlng); });
@@ -196,9 +187,9 @@ const headOf = i => FIELD[puzzles[i].k][1] + " · " + (i + 1) + " von " + need(r
 let at = "";   // welche Tafel offen ist
 function play() {
   const g = game(round); idx = g.r.length; if (isDone(round)) return finish(); if (puzzles[idx].k === "so") return sorting();
-  const p = puzzles[idx]; items.clearLayers(); setPin(null); saved = [null, null, null]; drawMarks();
+  const p = puzzles[idx]; items.clearLayers(); setPin(null);
   $("kind").textContent = headOf(idx); $("sum").textContent = (round[0] === "T" ? "Testlauf " + round.slice(1) + " · " : "") + fmt(total(pts(g))) + " Pkt";
-  $("question").textContent = p.q; $("hint").textContent = idx === 0 ? "2 Sekunden halten gibt den Tipp ab. Mit A, B, C merkst du dir Ausschnitte." : "";
+  $("question").textContent = p.q; $("hint").textContent = idx === 0 ? "2 Sekunden halten gibt den Tipp ab." : "";
   show("play"); map.invalidateSize(); mini.invalidateSize(); map.fitBounds(areaOf(p), { ...(areaOf(p) === world ? {} : pad()), animate: false }); drawMini();
 }
 function guess(ll) {
@@ -232,7 +223,7 @@ function sortReveal(i) {
 function reveal(i) {
   if (puzzles[i].k === "so") return sortReveal(i);
   const p = puzzles[i], x = game(round).r[i], goal = L.latLng(p.lat, p.lon), mine = L.latLng(near(L.latLng(x.lat, x.lon), p.lon));
-  show("reveal"); items.clearLayers(); saved = [null, null, null]; drawMarks(); pin = null;
+  show("reveal"); items.clearLayers(); pin = null;
   const zone = L.featureGroup().addTo(items), style = { color: "#fff", weight: 2, fillColor: "#FF7A66", fillOpacity: .28, interactive: false }, rings = AREAS[p.id] || [];
   for (const ring of rings) L.polygon(ring.map(([la, lo]) => near(L.latLng(la, lo), p.lon)), style).addTo(zone);
   if (p.r) L.circle(goal, { radius: p.r * 1000, ...style, weight: rings.length ? 0 : 2, fillOpacity: rings.length ? .15 : .28 }).addTo(zone);
