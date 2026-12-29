@@ -1,5 +1,5 @@
 "use strict";
-/* Wo war das? – tägliches Ortsrätsel. Ablauf: start -> (raten -> auflösen) x 3 -> Ergebnis mit Rangliste */
+/* Allesterwinski – tägliches Rätsel aus Karte und Reihenfolgen. Ablauf: start -> (raten -> auflösen) x 4 -> Wünsche -> Ergebnis */
 (() => {
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
@@ -27,27 +27,29 @@ keepUrl(); save();
 const isLive = () => !!CFG.launch && today() >= CFG.launch;
 const TEST_RUNS = 99;
 const roundKey = () => isLive() ? "D" + dayNo(today()) : "T" + mem.run;
-const item = id => { const [k, l, q, s, lat, lon, a, r, tags] = POOL[id]; return { id, k, l, q, s, lat, lon, a, r, tags }; };
+const item = id => { const [k, l, q, s, lat, lon, a, r, tags, v] = POOL[id]; return { id, k, l, q, s, lat, lon, a, r, tags, v }; };
+/* Vier Fragen von leicht nach schwer, spätere zählen mehr. Runden von früher haben drei zu je 1.000 */
+const MAX = [1000, 1500, 2000, 2500], need = key => mem.plans[key]?.i.length || 4, maxAt = (n, i) => n === 4 ? MAX[i] : 1000, isDone = key => game(key).r.length >= need(key);
 const puzzlesOf = key => mem.plans[key].i.map(item);
 /* Felder: Name, Bezeichnung im Rätsel, Beispiel, Grundgewicht */
-const FIELD = { st: ["Städte", "Stadt", "Wo liegt Almaty?", 26], la: ["Staaten und Regionen", "Fläche", "Wo liegt Kerala?", 17], na: ["Natur und Landschaft", "Natur", "Wo liegt die Taklamakan?", 10], hi: ["Historische Regionen", "Historisch", "Wo lag Mesopotamien?", 6], kr: ["Kriege und Schlachten", "Krieg", "Wo war Gaugamela?", 6], kk: ["Kalter Krieg und Politik", "Politik", "Wo liegt Area 51?", 5], ka: ["Unglücke und Katastrophen", "Unglück", "Wo sank die Estonia?", 6], an: ["Antike und Archäologie", "Antike", "Wo lag Babylon?", 6], ba: ["Bauwerke und Technik", "Technik", "Wo steht der Hoover-Damm?", 6], ku: ["Musik, Film, Literatur", "Kultur", "Wo steht Graceland?", 5], ti: ["Tierarten", "Tierart", "Wo lebt das Okapi?", 5], "rä": ["Rätselhafte Orte", "Rätselhaft", "Wo brennt der Gaskrater?", 6], sp: ["Sport", "Sport", "Wo steht das Maracanã?", 1], be: ["Berlin", "Berlin", "Wo liegt Lübars?", 17] };
-const REGION = ["Europa", "Asien", "Afrika", "Amerika", "Ozeanien"], LEVEL = { leicht: [1, 1, 2], gemischt: [1, 2, 3], schwer: [2, 3, 3] };
+const FIELD = { st: ["Städte", "Stadt", "Wo liegt Almaty?", 26], la: ["Staaten und Regionen", "Fläche", "Wo liegt Kerala?", 17], na: ["Natur und Landschaft", "Natur", "Wo liegt die Taklamakan?", 10], hi: ["Historische Regionen", "Historisch", "Wo lag Mesopotamien?", 6], kr: ["Kriege und Schlachten", "Krieg", "Wo war Gaugamela?", 6], kk: ["Kalter Krieg und Politik", "Politik", "Wo liegt Area 51?", 5], ka: ["Unglücke und Katastrophen", "Unglück", "Wo sank die Estonia?", 6], an: ["Antike und Archäologie", "Antike", "Wo lag Babylon?", 6], ba: ["Bauwerke und Technik", "Technik", "Wo steht der Hoover-Damm?", 6], ku: ["Musik, Film, Literatur", "Kultur", "Wo steht Graceland?", 5], ti: ["Tierarten", "Tierart", "Wo lebt das Okapi?", 5], "rä": ["Rätselhafte Orte", "Rätselhaft", "Wo brennt der Gaskrater?", 6], sp: ["Sport", "Sport", "Wo steht das Maracanã?", 1], de: ["Orte in Deutschland", "Deutschland", "Wo liegt Quedlinburg?", 15], be: ["Berlin", "Berlin", "Wo liegt Lübars?", 17], so: ["Reihenfolgen", "Reihenfolge", "", 0] };
+const REGION = ["Europa", "Asien", "Afrika", "Amerika", "Ozeanien"], LEVEL = { leicht: [1, 1, 1, 2], gemischt: [1, 2, 2, 3], schwer: [2, 2, 3, 3] };
 const titleOf = key => key[0] === "T" ? "Testlauf " + key.slice(1) : new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(+key.slice(1) * DAY));
 const game = key => mem.games[key] ??= { r: [], seen: 0 };
 const total = p => p.reduce((a, b) => a + b, 0), pts = g => g.r.map(x => x.p);
-const squares = p => p.map(x => x >= 800 ? "🟩" : x >= 400 ? "🟨" : "🟥").join("");
+const squares = p => p.map((x, i) => x / maxAt(p.length, i)).map(x => x >= .75 ? "🟩" : x >= .4 ? "🟨" : "🟥").join("");
 
 /* Rangliste: jede App meldet ihre letzten 7 Runden an die gemeinsame Runde und merkt sich die der anderen */
-const okPts = p => Array.isArray(p) && p.length === 3 && p.every(x => Number.isInteger(x) && x >= 0 && x <= 1000);
+const okPts = p => Array.isArray(p) && (p.length === 3 || p.length === 4) && p.every((x, i) => Number.isInteger(x) && x >= 0 && x <= maxAt(p.length, i));
 const okKey = k => /^(T\d{1,3}|D\d{5})$/.test(k);
 const topic = () => CFG.server + "wo-war-das-" + mem.code;
-const doneKeys = () => Object.keys(mem.games).filter(k => mem.games[k].r.length === 3);
+const doneKeys = () => Object.keys(mem.games).filter(isDone);
 const timed = (url, opt = {}) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); };
 let netOk = true;
 /* Benutzte Rätsel als Bitfeld, damit alle dieselben kennen */
 const packUsed = () => { const b = new Uint8Array(Math.ceil(POOL.length / 8)); for (const i of mem.used) b[i >> 3] |= 1 << (i & 7); return btoa(String.fromCharCode(...b)); };
 const addUsed = ids => { mem.used = [...new Set([...mem.used, ...ids])].filter(i => i >= 0 && i < POOL.length); };
-const okPlan = p => p && Array.isArray(p.i) && p.i.length === 3 && new Set(p.i).size === 3 && p.i.every(i => Number.isInteger(i) && i >= 0 && i < POOL.length) && Number.isFinite(p.at);
+const okPlan = p => p && Array.isArray(p.i) && (p.i.length === 3 || p.i.length === 4) && new Set(p.i).size === p.i.length && p.i.every(i => Number.isInteger(i) && i >= 0 && i < POOL.length) && Number.isFinite(p.at);
 const cleanWish = w => ({ f: (Array.isArray(w?.f) ? w.f : []).filter(k => Object.hasOwn(FIELD, k)), g: (Array.isArray(w?.g) ? w.g : []).filter(g => REGION.includes(g)), l: Object.hasOwn(LEVEL, String(w?.l)) ? w.l : "", t: String(w?.t || "").slice(0, 200) });
 const byRound = (a, b) => a.slice(1) - b.slice(1);
 async function post() {   // Ergebnisse, Wünsche und Rätselplan in einer Nachricht
@@ -58,7 +60,7 @@ async function post() {   // Ergebnisse, Wünsche und Rätselplan in einer Nachr
   timed(topic() + "?delay=11h", { method: "POST", body }).catch(() => {});   // zweite Kopie: der Dienst löscht nach 12 Stunden
 }
 async function send(key) {
-  if (!mem.code || !mem.name || mem.sent[key] === mem.name || game(key).r.length < 3) return;
+  if (!mem.code || !mem.name || mem.sent[key] === mem.name || !isDone(key)) return;
   await post(); mem.sent[key] = mem.name; save();
 }
 const takePlan = (key, p) => { const old = mem.plans[key]; if (old && (mem.games[key]?.r.length || (!old.off && old.at <= p.at))) return; mem.plans[key] = p; addUsed(p.i); };
@@ -83,7 +85,7 @@ const fold = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").repl
 const STOP = new Set("aber alle auch bitte dann dass diese doch eher eine einen etwas finde fragen gern gerne gute haben immer kann koennen kommen mehr nicht nichts noch oder orte oefter raetsel schoen sehr sein sind sollen themen ueber viel viele welt weniger wenn wenig werden wuerde keine".split(" "));
 const TOPIC = { krieg: "kr", schlacht: "kr", weltkrieg: "kr", film: "ku", musik: "ku", buch: "ku", literatur: "ku", serie: "ku", tier: "ti", tiere: "ti", sport: "sp", fussball: "sp", technik: "ba", raumfahrt: "ba", bauwerk: "ba", energie: "ba", kraftwerk: "ba", antike: "an", roemer: "an", archaeologie: "an", katastrophe: "ka", unglueck: "ka", politik: "kk", spionage: "kk", geschichte: "hi", natur: "na", staedte: "st", stadt: "st", bundesstaaten: "la", laender: "la", mysterien: "rä", botschaft: "be" };
 let words = null;
-const matches = text => { words ??= POOL.map(x => fold(x[2] + " " + x[3] + " " + x[6] + " " + x[8]).split(/[^a-z0-9]+/));
+const matches = text => { words ??= POOL.map(x => fold([x[2], x[3], x[6], x[8], ...(x[9] || []).map(v => v[0])].join(" ")).split(/[^a-z0-9]+/));
   const hits = new Set(); for (const tok of fold(text).split(/[^a-z0-9]+/)) { if ((tok.length < 4 && tok !== "usa" && tok !== "see") || STOP.has(tok)) continue; const stem = tok.length > 5 ? tok.slice(0, tok.length - 2) : tok, f = TOPIC[tok] || Object.entries(TOPIC).find(([w]) => w.length > 5 && w.startsWith(stem))?.[1];
     POOL.forEach((x, i) => { if (x[0] === f || words[i].some(w => w.startsWith(stem))) hits.add(i); }); }
   return hits; };
@@ -95,13 +97,15 @@ function makePlan(key, off) {   // off: ohne Verbindung, dann für alle gleich a
   const levels = LEVEL[lv[0][1] > lv[1][1] ? lv[0][0] : "gemischt"], texts = wishes.map(w => matches(w.t)).filter(h => h.size), out = [];
   const fieldW = Object.fromEntries(Object.entries(FIELD).map(([k, f]) => [k, f[3] * (wishes.some(w => w.f.length) ? .4 : 1) + 45 * share(w => w.f.includes(k)) / Math.max(1, share(w => w.f.length) * 3)]));
   const regionW = id => 1 + 2 * share(w => w.g.some(g => POOL[id][8].includes(g)));
-  for (const level of levels) {
-    const taken = new Set(out.map(i => POOL[i][0])), free = i => !used.has(i) && !out.includes(i) && !(taken.has(POOL[i][0]) && POOL[i][0] !== "st");
-    let c = texts.length && rnd() < .45 ? [...texts[Math.floor(rnd() * texts.length)]].filter(free) : [];
-    if (!c.length) { const all = POOL.map((_, i) => i), fields = Object.keys(FIELD).filter(k => !taken.has(k) || k === "st"), k = draw1(rnd, fields, f => fieldW[f]);
+  const slot = Math.floor(rnd() * levels.length), all = POOL.map((_, i) => i);   // eine der vier Fragen ist eine Reihenfolge
+  levels.forEach((level, n) => {
+    const taken = new Set(out.map(i => POOL[i][0])), fresh = i => !used.has(i) && !out.includes(i), free = i => fresh(i) && POOL[i][0] !== "so" && !(taken.has(POOL[i][0]) && POOL[i][0] !== "st"); let c = [];
+    if (n === slot) { const so = all.filter(i => POOL[i][0] === "so" && fresh(i)), wish = texts.flatMap(h => so.filter(i => h.has(i) && POOL[i][1] === level)); c = wish.length && rnd() < .5 ? wish : so.filter(i => POOL[i][1] === level); if (!c.length) c = so; }
+    if (!c.length && texts.length && rnd() < .45) { const hits = [...texts[Math.floor(rnd() * texts.length)]].filter(free); c = hits.filter(i => POOL[i][1] === level); if (!c.length) c = hits; }
+    if (!c.length) { const fields = Object.keys(FIELD).filter(k => k !== "so" && (!taken.has(k) || k === "st")), k = draw1(rnd, fields, f => fieldW[f]);
       c = all.filter(i => POOL[i][0] === k && free(i) && POOL[i][1] === level); if (!c.length) c = all.filter(i => POOL[i][0] === k && free(i)); if (!c.length) c = all.filter(i => free(i) && POOL[i][1] === level); if (!c.length) c = all.filter(i => !out.includes(i)); }
-    out.push(draw1(rnd, c, regionW)); }
-  out.sort((a, b) => (POOL[a][0] === "be") - (POOL[b][0] === "be") || POOL[a][1] - POOL[b][1]);
+    out.push(draw1(rnd, c, regionW)); });
+  out.sort((a, b) => POOL[a][1] - POOL[b][1]);
   return { i: out, at: Date.now(), ...(off ? { off: true } : {}) };
 }
 async function ensurePlan(key) {
@@ -117,7 +121,7 @@ const meId = () => "=" + mem.name.toLowerCase();
 const others = key => Object.entries(mem.friends[key] || {}).filter(([id]) => id !== meId()).map(([, x]) => ({ n: x.n, p: x.p, sum: total(x.p) }));
 
 /* Karte */
-const world = [[-58, -170], [74, 180]], berlin = [[52.33, 13.08], [52.68, 13.77]];
+const world = [[-58, -170], [74, 180]], berlin = [[52.33, 13.08], [52.68, 13.77]], germany = [[47.2, 5.8], [55.1, 15.1]], areaOf = p => p?.k === "be" ? berlin : p?.k === "de" ? germany : world;
 const SRC = [
   ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 18, attribution: "Bilder: Esri, Maxar, Earthstar Geographics" }],
   ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg", { maxNativeZoom: 15, attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> von EOX (Copernicus-Daten 2020)' }]
@@ -188,18 +192,45 @@ function distance(p, ll) {
 }
 const near = (ll, ref) => { let lon = ll.lng; while (lon - ref > 180) lon -= 360; while (lon - ref < -180) lon += 360; return [ll.lat, lon]; };
 
+const headOf = i => FIELD[puzzles[i].k][1] + " · " + (i + 1) + " von " + need(round) + " · max. " + fmt(maxAt(need(round), i));
+let at = "";   // welche Tafel offen ist
 function play() {
-  const g = game(round); idx = g.r.length; if (idx >= 3) return result();
+  const g = game(round); idx = g.r.length; if (isDone(round)) return finish(); if (puzzles[idx].k === "so") return sorting();
   const p = puzzles[idx]; items.clearLayers(); setPin(null); saved = [null, null, null]; drawMarks();
-  $("kind").textContent = FIELD[p.k][1] + " · " + (idx + 1) + " von 3"; $("sum").textContent = (round[0] === "T" ? "Testlauf " + round.slice(1) + " · " : "") + fmt(total(pts(g))) + " Pkt";
+  $("kind").textContent = headOf(idx); $("sum").textContent = (round[0] === "T" ? "Testlauf " + round.slice(1) + " · " : "") + fmt(total(pts(g))) + " Pkt";
   $("question").textContent = p.q; $("hint").textContent = idx === 0 ? "2 Sekunden halten gibt den Tipp ab. Mit A, B, C merkst du dir Ausschnitte." : "";
-  show("play"); map.invalidateSize(); mini.invalidateSize(); map.fitBounds(p.k === "be" ? berlin : world, { ...(p.k === "be" ? pad() : {}), animate: false }); drawMini();
+  show("play"); map.invalidateSize(); mini.invalidateSize(); map.fitBounds(areaOf(p), { ...(areaOf(p) === world ? {} : pad()), animate: false }); drawMini();
 }
 function guess(ll) {
   if (!playing) return; ll = wrap(ll); const p = puzzles[idx], g = game(round), d = distance(p, ll);
-  g.r.push({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), d: +d.toFixed(3), p: Math.round(1000 * Math.exp(-d / (CFG.km[p.k] || CFG.km.sonst))) }); save(); reveal(idx);
+  g.r.push({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), d: +d.toFixed(3), p: Math.round(maxAt(need(round), idx) * Math.exp(-((d / (CFG.km[p.k] || CFG.km.sonst)) ** .7))) }); save(); reveal(idx);
+}
+/* Reihenfolge: fünf Dinge sortieren. Es zählt, wie viele der zehn Paare richtig herum stehen */
+const pairsOk = o => { let n = 0; for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) if (o[i] < o[j]) n++; return n; };
+const valueOf = (p, v) => p.a ? fmt(v) + " " + p.a.replace(/ \(.*/, "") : v < 0 ? -v + " v. Chr." : String(v);
+const sideOf = p => p.a ? ["Oben: am meisten, größten oder höchsten", "Unten: am wenigsten"] : ["Oben: am frühesten", "Unten: am spätesten"];
+function sorting() {
+  const p = puzzles[idx], rnd = seeded(round + ":" + p.id), order = [0, 1, 2, 3, 4]; do { for (let i = 4; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } } while (pairsOk(order) > 7 || pairsOk(order) < 3);
+  const list = el("ol", { className: "sort" }), move = (row, d) => { const o = d < 0 ? row.previousElementSibling : row.nextElementSibling; if (o) d < 0 ? o.before(row) : o.after(row); };
+  for (const k of order) { const row = el("li", {}, el("span", { className: "grip", textContent: "≡", ariaHidden: "true" }), el("span", { className: "name", textContent: p.v[k][0] })); row.k = k;
+    for (const [d, sign, word] of [[-1, "▲", "nach oben"], [1, "▼", "nach unten"]]) row.append(el("button", { type: "button", textContent: sign, ariaLabel: p.v[k][0] + " " + word, onclick: () => move(row, d) })); list.append(row); }
+  let drag = null;
+  list.onpointerdown = e => { const row = e.target.closest("li"); if (!row || e.target.closest("button")) return; drag = row; row.classList.add("drag"); list.setPointerCapture(e.pointerId); };
+  list.onpointermove = e => { if (!drag) return; const mid = o => { const r = o.getBoundingClientRect(); return r.top + r.height / 2; }; let o; while ((o = drag.previousElementSibling) && e.clientY < mid(o)) o.before(drag); while ((o = drag.nextElementSibling) && e.clientY > mid(o)) o.after(drag); };
+  list.onpointerup = list.onpointercancel = () => { drag?.classList.remove("drag"); drag = null; };
+  const go = () => { const o = [...list.children].map(r => r.k), ok = pairsOk(o); game(round).r.push({ o, ok, p: Math.round(maxAt(need(round), idx) * Math.max(0, (ok - 4) / 6)) }); save(); reveal(idx); };
+  const [up, down] = sideOf(p); at = "";
+  $("panel").replaceChildren(el("p", { className: "note", textContent: headOf(idx) }), el("h1", { className: "ask", textContent: p.q }), el("p", { textContent: "Ziehe die fünf in die richtige Reihenfolge." }), el("p", { className: "note end", textContent: up }), list, el("p", { className: "note end", textContent: down }),
+    el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Reihenfolge abgeben", onclick: go }))); show("panel");
+}
+function sortReveal(i) {
+  const p = puzzles[i], x = game(round).r[i]; at = "";
+  $("panel").replaceChildren(el("p", { className: "note", textContent: "Lösung · " + (i + 1) + " von " + need(round) }), el("h1", { className: "ask", textContent: p.s }), el("p", { className: "big", textContent: fmt(x.p) + " Punkte" }), el("p", { textContent: x.ok + " von 10 Paaren richtig" + (p.a.match(/\((.*)\)/) ? " · Werte: " + p.a.match(/\((.*)\)/)[1] : "") }),
+    el("table", {}, ...p.v.map(([n, v], k) => { const mine = x.o.indexOf(k); return el("tr", {}, el("td", { className: "k", textContent: k + 1 }), el("td", {}, n, el("small", { textContent: mine === k ? "✓ richtig" : "bei dir Platz " + (mine + 1) })), el("td", { className: "n", textContent: valueOf(p, v) })); })),
+    el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Weiter", onclick: advance }))); show("panel");
 }
 function reveal(i) {
+  if (puzzles[i].k === "so") return sortReveal(i);
   const p = puzzles[i], x = game(round).r[i], goal = L.latLng(p.lat, p.lon), mine = L.latLng(near(L.latLng(x.lat, x.lon), p.lon));
   show("reveal"); items.clearLayers(); saved = [null, null, null]; drawMarks(); pin = null;
   const zone = L.featureGroup().addTo(items), style = { color: "#fff", weight: 2, fillColor: "#FF7A66", fillOpacity: .28, interactive: false }, rings = AREAS[p.id] || [];
@@ -208,20 +239,21 @@ function reveal(i) {
   L.polyline([mine, goal], { color: "#fff", weight: 3, dashArray: "6 7", interactive: false }).addTo(items);
   L.marker(goal, { icon: icon("goal", rings.length ? 14 : 30), interactive: false }).addTo(items);
   L.marker(mine, { icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], html: '<div class="pin"></div>' }), interactive: false }).addTo(items);
-  $("kind").textContent = "Lösung · " + (i + 1) + " von 3"; $("sum").textContent = fmt(total(pts(game(round)))) + " Pkt"; $("question").textContent = p.a; $("hint").textContent = p.a.startsWith(p.s) && p.q.includes(p.s) ? "" : p.q;
+  $("kind").textContent = "Lösung · " + (i + 1) + " von " + need(round); $("sum").textContent = fmt(total(pts(game(round)))) + " Pkt"; $("question").textContent = p.a; $("hint").textContent = p.a.startsWith(p.s) && p.q.includes(p.s) ? "" : p.q;
   $("points").textContent = fmt(x.p) + " Punkte"; $("dist").textContent = missText(x.d); $("next").textContent = "Weiter";
   map.fitBounds(L.latLngBounds([mine, goal]).extend(zone.getBounds()), { ...pad(), maxZoom: p.k === "be" ? 15 : 9, animate: false });
 }
 $("submit").onclick = () => pin && guess(pin.getLatLng());
-$("next").onclick = () => { const g = game(round); g.seen = g.r.length; save(); g.r.length >= 3 ? finish() : play(); };
-const overview = () => { const turn = Math.round(map.getCenter().lng / 360) * 360; map.flyToBounds((puzzles[idx]?.k === "be" ? berlin : world).map(([la, lo]) => [la, lo + turn]), { duration: .6 }); };
+function advance() { const g = game(round); g.seen = g.r.length; save(); isDone(round) ? finish() : play(); }
+$("next").onclick = advance;
+const overview = () => { const turn = Math.round(map.getCenter().lng / 360) * 360; map.flyToBounds(areaOf(puzzles[idx]).map(([la, lo]) => [la, lo + turn]), { duration: .6 }); };
 $("mini").onclick = overview; $("mini").onkeydown = e => { if (e.key === "Enter" || e.key === " ") overview(); };
 
 /* Startseite und Ergebnis */
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 function open() {   // passende Ansicht für die aktuelle Runde
   round = roundKey(); puzzles = mem.plans[round] ? puzzlesOf(round) : []; const g = game(round);
-  if (!mem.name || !mem.code) return start(); if (g.r.length > (g.seen || 0)) return reveal(g.r.length - 1); if (g.r.length >= 3) return finish(); start();
+  if (!mem.name || !mem.code) return start(); if (g.r.length > (g.seen || 0)) return reveal(g.r.length - 1); if (mem.plans[round] && isDone(round)) return finish(); start();
 }
 const finish = () => game(round).wished ? result() : wishes();
 async function begin() {
@@ -230,13 +262,14 @@ async function begin() {
 }
 /* Klickstrecke nach jeder Runde: Themen, Regionen, Schwierigkeit, freier Text */
 function wishes() {
+  at = "";
   const w = { f: [...mem.wish.f], g: [...mem.wish.g], l: mem.wish.l };
   const chip = (title, sub, on, tap) => { const b = el("button", { type: "button", className: "chip", ariaPressed: String(on()) }, el("b", { textContent: title }), sub ? el("small", { textContent: sub }) : null); b.onclick = () => { tap(); for (const x of b.parentNode.children) x.ariaPressed = String(x.test()); }; b.test = on; return b; };
   const flip = (list, k) => { const i = list.indexOf(k); if (i < 0) list.push(k); else list.splice(i, 1); };
   const text = el("textarea", { id: "wishtext", maxLength: 200, rows: 3, value: mem.wish.t, placeholder: "z. B. Vulkane, Seidenstraße, Japan" });
   const done = () => { mem.wish = cleanWish({ ...w, t: text.value.trim() }); game(round).wished = true; save(); post().catch(() => {}).finally(result); };
   $("panel").replaceChildren(el("h1", { textContent: "Was soll öfter kommen?" }), el("p", { textContent: "Eure Antworten mischen die nächsten Rätsel. Ihr könnt sie nach jeder Runde ändern." }),
-    el("h2", { textContent: "Themen" }), el("div", { className: "chips two" }, ...Object.entries(FIELD).map(([k, f]) => chip(f[0], f[2], () => w.f.includes(k), () => flip(w.f, k)))),
+    el("h2", { textContent: "Themen" }), el("div", { className: "chips two" }, ...Object.entries(FIELD).filter(([k]) => k !== "so").map(([k, f]) => chip(f[0], f[2], () => w.f.includes(k), () => flip(w.f, k)))),
     el("h2", { textContent: "Weltregionen" }), el("div", { className: "chips" }, ...REGION.map(g => chip(g, "", () => w.g.includes(g), () => flip(w.g, g)))),
     el("h2", { textContent: "Schwierigkeit" }), el("div", { className: "chips" }, ...Object.keys(LEVEL).map(l => chip(l[0].toUpperCase() + l.slice(1), "", () => w.l === l, () => { w.l = w.l === l ? "" : l; }))),
     el("label", { htmlFor: "wishtext", textContent: "Eigene Idee" }), text,
@@ -250,16 +283,17 @@ function wishList() {
     el("div", { className: "row" }, el("button", { type: "button", className: "plain", textContent: "Meine ändern", onclick: wishes }), all.length ? el("button", { type: "button", className: "plain", textContent: "Alle kopieren", onclick: copy }) : null));
 }
 function start() {
+  at = "";
   const g = game(round), body = $("panel"), nameIn = el("input", { id: "name", maxLength: 16, value: mem.name, autocomplete: "nickname", enterKeyHint: "go" }), codeIn = mem.code ? null : el("input", { id: "code", maxLength: 40, autocapitalize: "none" });
   const go = () => { const n = nameIn.value.trim().replace(/\s+/g, " "), c = codeIn ? clean(codeIn.value) : mem.code; if (!n) { toast("Bitte einen Spitznamen eintragen"); return nameIn.focus(); } if (c.length < 8) { toast("Der Rundencode fehlt oder ist zu kurz"); return codeIn.focus(); } mem.name = n; mem.code = c; keepUrl(); save(); begin(); };
   nameIn.onkeydown = e => { if (e.key === "Enter") go(); };
   const ios = /iPhone|iPad/.test(navigator.userAgent);
   body.replaceChildren(...[
     round[0] === "T" ? el("div", {}, el("span", { className: "badge", textContent: titleOf(round) })) : null,
-    el("h1", { textContent: "Wo war das?" }),
-    el("p", { textContent: "Drei Orte auf der Satellitenkarte finden. Triffst du die Fläche, gibt es volle Punkte. Daneben zählt der Abstand zum Rand." }),
+    el("h1", { textContent: "Allesterwinski" }),
+    el("p", { textContent: "Vier Fragen am Tag, von leicht nach schwer: Orte auf der Satellitenkarte finden und Dinge in die richtige Reihenfolge bringen. Spätere Fragen zählen mehr." }),
     installed() ? null : el("div", {}, el("h2", { textContent: "Zuerst als App ablegen" }), ios
-      ? el("ol", {}, el("li", { textContent: "In Safari auf „Teilen“ tippen." }), el("li", { textContent: "„Zum Home-Bildschirm“ wählen." }), el("li", { textContent: "Das Symbol „Wo war das?“ öffnen und dort spielen." }))
+      ? el("ol", {}, el("li", { textContent: "In Safari auf „Teilen“ tippen." }), el("li", { textContent: "„Zum Home-Bildschirm“ wählen." }), el("li", { textContent: "Das Symbol „Allesterwinski“ öffnen und dort spielen." }))
       : el("p", { textContent: "Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen." }),
       el("p", { className: "note", textContent: "Browser und App speichern getrennt. Spiel deshalb immer am selben Ort." })),
     el("label", { htmlFor: "name", textContent: "Spitzname" }), nameIn,
@@ -276,28 +310,29 @@ function rank(key) {
 }
 function week(key) {
   const last = +key.slice(1), t = key[0], sums = new Map(), add = (id, n, s, me) => { const x = sums.get(id) || { n, s: 0, c: 0, me }; x.s += s; x.c++; sums.set(id, x); };
-  for (let i = last - 6; i <= last; i++) { const k = t + i; if (mem.games[k]?.r.length === 3) add(meId(), mem.name + " (du)", total(pts(mem.games[k])), true); for (const x of others(k)) add("=" + x.n.toLowerCase(), x.n, x.sum, false); }
+  for (let i = last - 6; i <= last; i++) { const k = t + i; if (mem.games[k] && isDone(k)) add(meId(), mem.name + " (du)", total(pts(mem.games[k])), true); for (const x of others(k)) add("=" + x.n.toLowerCase(), x.n, x.sum, false); }
   return el("table", {}, ...[...sums.values()].sort((a, b) => b.s - a.s).map((x, i) => el("tr", { className: x.me ? "me" : "" }, el("td", { className: "k", textContent: i + 1 }), el("td", {}, x.n, el("small", { textContent: x.c === 1 ? "1 Runde" : x.c + " Runden" })), el("td", { className: "n", textContent: fmt(x.s) }))));
 }
-function result() { const key = round; draw(key, true); sync(key).then(() => { if (!$("panel").hidden && round === key && game(key).r.length === 3) draw(key, false); }); }
+function result() { const key = round; draw(key, true); sync(key).then(() => { if (!$("panel").hidden && round === key && at === "result") draw(key, false); }); }
 function draw(key, busy) {
+  at = "result";
   const g = game(key), p = pts(g), test = key[0] === "T", scroll = $("panel").scrollTop;
-  const text = "Wo war das? " + (test ? titleOf(key) : new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(+key.slice(1) * DAY))) + " " + squares(p) + " " + fmt(total(p)) + " Pkt";
+  const text = "Allesterwinski " + (test ? titleOf(key) : new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(+key.slice(1) * DAY))) + " " + squares(p) + " " + fmt(total(p)) + " Pkt";
   const share = async () => { try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === "AbortError") return; } location.href = "https://wa.me/?text=" + encodeURIComponent(text); };
   $("panel").replaceChildren(...[
     el("p", { textContent: titleOf(key) }), el("p", { className: "big", textContent: fmt(total(p)) + " Punkte" }), el("p", { textContent: squares(p) }),
     el("h2", { textContent: test ? "Rangliste dieses Testlaufs" : "Rangliste heute" }), rank(key),
     el("p", { className: "note", style: "margin-top:8px", textContent: busy ? "Ergebnisse werden geladen …" : !netOk ? "Rangliste gerade nicht erreichbar. Dein Ergebnis ist gespeichert und wird beim nächsten Öffnen gesendet." : others(key).length ? "" : "Noch kein Ergebnis von Freunden." }),
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Ergebnis teilen", onclick: share }), el("button", { type: "button", className: "plain", textContent: "Aktualisieren", onclick: result })),
-    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
+    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
     el("h2", { textContent: test ? "Alle Testläufe" : "Letzte 7 Tage" }), week(key),
     wishList(),
-    test ? el("div", {}, el("h2", { textContent: "Testmodus" }), el("p", { className: "note", textContent: "Alle sehen im selben Testlauf dieselben Rätsel. Neue Wünsche wirken ab dem nächsten Testlauf, den noch niemand geöffnet hat. Nach dem Launch gibt es täglich um Mitternacht drei neue." }), el("div", { className: "row" },
+    test ? el("div", {}, el("h2", { textContent: "Testmodus" }), el("p", { className: "note", textContent: "Alle sehen im selben Testlauf dieselben Rätsel. Neue Wünsche wirken ab dem nächsten Testlauf, den noch niemand geöffnet hat. Nach dem Launch gibt es täglich um Mitternacht vier neue." }), el("div", { className: "row" },
       mem.run < TEST_RUNS ? el("button", { type: "button", className: "main", textContent: "Testlauf " + (mem.run + 1) + " starten", onclick: () => { mem.run++; save(); round = roundKey(); begin(); } }) : el("p", { textContent: "Alle Testläufe sind gespielt." }),
-      el("button", { type: "button", className: "plain", textContent: "Diesen wiederholen", onclick: () => { delete mem.games[key]; delete mem.sent[key]; save(); begin(); } }))) : el("p", { className: "note", style: "margin-top:24px", textContent: "Die nächsten drei Rätsel kommen um Mitternacht." })
+      el("button", { type: "button", className: "plain", textContent: "Diesen wiederholen", onclick: () => { delete mem.games[key]; delete mem.sent[key]; save(); begin(); } }))) : el("p", { className: "note", style: "margin-top:24px", textContent: "Die nächsten vier Fragen kommen um Mitternacht." })
   ].filter(Boolean)); show("panel"); if (!busy) $("panel").scrollTop = scroll;
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (roundKey() !== round && !playing) open(); else if (!$("panel").hidden && mem.name && game(round).r.length === 3) result(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (roundKey() !== round && !playing) open(); else if (at === "result" && !$("panel").hidden) result(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 open();
 })();

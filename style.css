@@ -68,3 +68,11 @@ ol{padding-left:1.3em;margin:0 0 12px}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--sea)}
 .chip[aria-pressed=true] small{color:#3d5a78}
 .stick{position:sticky;bottom:calc(-28px - var(--b));padding:12px 0 calc(16px + var(--b));margin-bottom:-12px;background:var(--sea)}
+#panel .ask{font-size:26px}
+#panel .end{margin:10px auto 6px}
+.sort{list-style:none;padding:0;margin:0 auto;-webkit-user-select:none;user-select:none}
+.sort li{display:flex;align-items:center;gap:10px;min-height:54px;margin-bottom:6px;padding:0 4px 0 14px;border-radius:14px;background:#174a7b;touch-action:none;cursor:grab}
+.sort li.drag{background:var(--ink);color:var(--sea);cursor:grabbing}
+.sort .grip{font-size:22px;opacity:.7}
+.sort .name{flex:1;font-weight:600;line-height:1.2}
+.sort button{width:44px;height:44px;font-size:15px;opacity:.85}

@@ -1,9 +1,9 @@
 # Moabiter-Jungs
 Wo ist Spiel mit täglich neuen Rätseln von Welt und Berlin
 
-## Wo war das?
+## Allesterwinski
 
-Tägliches Ortsrätsel auf der Satellitenkarte, als Web-App für den Home-Bildschirm. Reine statische Seite, kein Build-Schritt.
+Vier Fragen am Tag: Orte auf der Satellitenkarte und Reihenfolgen, als Web-App für den Home-Bildschirm. Reine statische Seite, kein Build-Schritt.
 
 - `config.js`: Startdatum (`launch`), Haltezeit, Punkteformel. Ohne Startdatum läuft der Testmodus.
 - `puzzles.js`: Rätselpool. Neue Rätsel nur ans Ende setzen, die Position ist die Kennung.

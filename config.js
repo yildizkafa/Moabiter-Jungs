@@ -2,6 +2,6 @@
 window.CFG = {
   launch: null,          // Startdatum, z. B. "2027-01-11". Solange null oder in der Zukunft: Testmodus mit Testläufen
   holdMs: 2000,          // so lange halten, um den Tipp abzugeben
-  km: { be: 1.5, ti: 600, sonst: 400 },   // Punkte = 1000 * e^(-Abstand zum Rand / km), innerhalb der Fläche 1000
+  km: { be: 6, de: 250, sonst: 1500 },   // Anteil der Höchstpunkte = e^(-(Abstand zum Rand / km)^0,7), innerhalb der Fläche alles
   server: "https://ntfy.sh/"
 };
