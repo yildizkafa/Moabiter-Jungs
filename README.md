@@ -6,7 +6,8 @@ Wo ist Spiel mit täglich neuen Rätseln von Welt und Berlin
 Tägliches Ortsrätsel auf der Satellitenkarte, als Web-App für den Home-Bildschirm. Reine statische Seite, kein Build-Schritt.
 
 - `config.js`: Startdatum (`launch`), Haltezeit, Punkteformel. Ohne Startdatum läuft der Testmodus.
-- `puzzles.js`: Rätselpool. Nach dem Launch die Reihenfolge nicht mehr ändern.
+- `puzzles.js`: Rätselpool. Neue Rätsel nur ans Ende setzen, die Position ist die Kennung.
+- `areas.js`: Umrisse für volle Punkte (Natural Earth, gemeinfrei).
 - `app.js`, `style.css`, `index.html`: die App. `sw.js`: Offline-Start.
 
 Einschalten: Settings > Pages > Deploy from a branch > `main` / `(root)`.
