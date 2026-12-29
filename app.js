@@ -78,7 +78,11 @@ async function pull() {
   const keys = Object.keys(mem.friends).filter(k => k[0] === "D").sort(); for (const k of keys.slice(0, -40)) delete mem.friends[k];
   save();
 }
-async function sync(key) { try { await send(key); await pull(); netOk = true; } catch { netOk = false; } }
+let netWhy = "";
+async function sync(key) {   // Senden und Laden unabhängig voneinander, damit ein Fehler nicht beides verhindert
+  netWhy = ""; const why = (what, e) => { netOk = false; netWhy += (netWhy ? ", " : "") + what + ": " + (e?.name === "AbortError" ? "Zeitüberschreitung" : String(e?.message || e).slice(0, 60)); };
+  netOk = true; try { await send(key); } catch (e) { why("Senden", e); } try { await pull(); } catch (e) { why("Laden", e); }
+}
 
 /* Rätselplan: Wer eine Runde zuerst öffnet, mischt sie nach den Wünschen aller. Alle anderen übernehmen diesen Plan */
 const fold = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -313,7 +317,7 @@ function draw(key, busy) {
   $("panel").replaceChildren(...[
     el("p", { textContent: titleOf(key) }), el("p", { className: "big", textContent: fmt(total(p)) + " Punkte" }), el("p", { textContent: squares(p) }),
     el("h2", { textContent: test ? "Rangliste dieses Testlaufs" : "Rangliste heute" }), rank(key),
-    el("p", { className: "note", style: "margin-top:8px", textContent: busy ? "Ergebnisse werden geladen …" : !netOk ? "Rangliste gerade nicht erreichbar. Dein Ergebnis ist gespeichert und wird beim nächsten Öffnen gesendet." : others(key).length ? "" : "Noch kein Ergebnis von Freunden." }),
+    el("p", { className: "note", style: "margin-top:8px", textContent: busy ? "Ergebnisse werden geladen …" : !netOk ? "Rangliste gerade nicht erreichbar. Dein Ergebnis ist gespeichert und wird beim nächsten Öffnen gesendet. (" + netWhy + ")" : others(key).length ? "" : "Noch kein Ergebnis von Freunden." }),
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Ergebnis teilen", onclick: share }), el("button", { type: "button", className: "plain", textContent: "Aktualisieren", onclick: result })),
     el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
     el("h2", { textContent: test ? "Alle Testläufe" : "Letzte 7 Tage" }), week(key),
