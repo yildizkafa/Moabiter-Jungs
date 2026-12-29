@@ -122,12 +122,17 @@ const SRC = [
   ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 18, attribution: "Bilder: Esri, Maxar, Earthstar Geographics" }],
   ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg", { maxNativeZoom: 15, attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> von EOX (Copernicus-Daten 2020)' }]
 ];
-let src = 0; const layers = [];
-const addTiles = (m, main) => { const make = () => { const [url, o] = SRC[src]; let bad = 0, good = 0;
-    const l = L.tileLayer(url, { maxZoom: 18, detectRetina: main, ...o }).addTo(m);
-    if (main) l.on("tileload", () => good++).on("tileerror", () => { if (++bad > 5 && bad > good && src === 0) { src = 1; for (const x of layers) { x.now.remove(); x.now = x.make(); } toast("Bildquelle gewechselt"); } });
-    return l; }; const x = { make }; x.now = make(); layers.push(x); };
-const map = L.map("map", { zoomControl: false, minZoom: 1, maxZoom: 18, zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 100, worldCopyJump: true, tapHold: false, doubleTapZoom: true, maxBounds: [[-86, -Infinity], [86, Infinity]], maxBoundsViscosity: 1 });
+/* Kacheln, die nicht oder zu langsam laden, werden wiederholt; danach springt die Ersatzquelle ein */
+const Tiles = L.TileLayer.extend({ createTile(coords, done) {
+  const img = document.createElement("img"), z = this._getZoomForUrl(), url = this.getTileUrl(coords), backup = z <= 15 ? L.Util.template(SRC[1][0], { z, x: coords.x, y: coords.y }) : null; let n = 0, timer;
+  const go = () => { const useBackup = n >= 2 && n % 2 === 0 && backup; clearTimeout(timer); timer = setTimeout(fail, 8000); img.src = useBackup ? backup : url + (n ? "?n=" + n : ""); if (useBackup) map.attributionControl.addAttribution(SRC[1][1].attribution); };
+  const ok = () => { clearTimeout(timer); done(null, img); };
+  const fail = () => { clearTimeout(timer); if (img.onload !== ok) return; n++; timer = setTimeout(() => { if (img.onload === ok) go(); }, Math.min(15000, 400 * 2 ** n)); };
+  img.alt = ""; img.onload = ok; img.onerror = fail; go(); return img; } });
+const addTiles = (m, main) => { const [url, o] = SRC[0];
+  if (main) new Tiles(url, { ...o, maxZoom: 6, maxNativeZoom: 2, zIndex: 0, keepBuffer: 4 }).addTo(m);   // grobe Weltkarte darunter: nie eine leere Fläche
+  new Tiles(url, { maxZoom: 18, detectRetina: main, zIndex: 1, ...o }).addTo(m); };
+const map = L.map("map", { zoomControl: false, minZoom: 1, maxZoom: 18, zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 100, tapHold: false, doubleTapZoom: true, maxBounds: [[-86, -Infinity], [86, Infinity]], maxBoundsViscosity: 1 });
 map.attributionControl.setPrefix(false); map.fitBounds(world); addTiles(map, true);
 const mini = L.map("mini", { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tapHold: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false });
 mini.setView([20, 10], 0); addTiles(mini, false);
@@ -209,7 +214,7 @@ function reveal(i) {
 }
 $("submit").onclick = () => pin && guess(pin.getLatLng());
 $("next").onclick = () => { const g = game(round); g.seen = g.r.length; save(); g.r.length >= 3 ? finish() : play(); };
-const overview = () => map.flyToBounds(puzzles[idx]?.k === "be" ? berlin : world, { duration: .6 });
+const overview = () => { const turn = Math.round(map.getCenter().lng / 360) * 360; map.flyToBounds((puzzles[idx]?.k === "be" ? berlin : world).map(([la, lo]) => [la, lo + turn]), { duration: .6 }); };
 $("mini").onclick = overview; $("mini").onkeydown = e => { if (e.key === "Enter" || e.key === " ") overview(); };
 
 /* Startseite und Ergebnis */
