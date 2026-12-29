@@ -38,7 +38,7 @@ body:not(.playing) #cross{display:none}
 #panel h2{font-size:18px;margin-top:28px;margin-bottom:6px}
 #panel p{margin-bottom:12px}
 #panel .note{font-size:14px;color:var(--soft)}
-#panel .big{font-size:44px;line-height:1.1;font-weight:800;color:var(--pin);margin:0}
+#panel .big{font-size:44px;line-height:1.1;font-weight:800;color:var(--pin);margin:0 auto 12px}
 #panel label{display:block;font-weight:600;margin-top:16px;margin-bottom:6px}
 #panel input,#panel textarea{display:block;width:100%;min-height:48px;border-radius:12px;border:1.5px solid #ffffff66;background:var(--deep);padding:10px 14px;font-size:17px}
 #panel textarea{color:inherit;font-family:inherit;resize:none}
