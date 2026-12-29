@@ -1,6 +1,6 @@
 // Einstellungen des Spiels
 window.CFG = {
-  launch: null,          // Startdatum, z. B. "2027-01-11". Solange null oder in der Zukunft: Testmodus mit Testläufen
+  launch: "2026-12-29",          // Startdatum, z. B. "2027-01-11". Solange null oder in der Zukunft: Testmodus mit Testläufen
   holdMs: 2000,          // so lange halten, um den Tipp abzugeben
   km: { be: 6, de: 250, sonst: 1500 },   // Anteil der Höchstpunkte = e^(-(Abstand zum Rand / km)^0,7), innerhalb der Fläche alles
   server: "https://ntfy.sh/"
