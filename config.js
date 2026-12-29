@@ -4,5 +4,5 @@ window.CFG = {
   fest: { D20816: [132, 1042, 540, 340] },   // Starttag: für alle dieselben vier Fragen, auch ohne Netz
   holdMs: 2000,          // so lange halten, um den Tipp abzugeben
   km: { be: 6, de: 250, sonst: 1500 },   // Anteil der Höchstpunkte = e^(-(Abstand zum Rand / km)^0,7), innerhalb der Fläche alles
-  server: "https://ntfy.sh/"
+  server: "https://mantledb.sh/v2/"
 };

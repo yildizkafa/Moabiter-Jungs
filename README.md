@@ -13,4 +13,4 @@ Vier Fragen am Tag: Orte auf der Satellitenkarte und Reihenfolgen, als Web-App f
 Einschalten: Settings > Pages > Deploy from a branch > `main` / `(root)`.
 Aufruf: `https://<konto>.github.io/<repository>/?r=<rundencode>`. Der Rundencode verbindet die Mitspieler und gehört nicht in dieses Repository.
 
-Dienste: Satellitenbilder von Esri (Ersatz: Sentinel-2 cloudless von EOX, CC BY-NC-SA 4.0), Rangliste über ntfy.sh, Karte mit Leaflet (BSD-2-Clause). Stadtkoordinaten: GeoNames (CC BY 4.0).
+Dienste: Satellitenbilder von Esri (Ersatz: Sentinel-2 cloudless von EOX, CC BY-NC-SA 4.0), Rangliste über MantleDB (mantledb.sh), Karte mit Leaflet (BSD-2-Clause). Stadtkoordinaten: GeoNames (CC BY 4.0).

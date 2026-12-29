@@ -42,7 +42,8 @@ const squares = p => p.map((x, i) => x / maxAt(p.length, i)).map(x => x >= .75 ?
 /* Rangliste: jede App meldet ihre letzten 7 Runden an die gemeinsame Runde und merkt sich die der anderen */
 const okPts = p => Array.isArray(p) && (p.length === 3 || p.length === 4) && p.every((x, i) => Number.isInteger(x) && x >= 0 && x <= maxAt(p.length, i));
 const okKey = k => /^(T\d{1,3}|D\d{5})$/.test(k);
-const topic = () => CFG.server + "wo-war-das-" + mem.code;
+const space = () => "allesterwinski-" + mem.code;   // gemeinsamer Bereich der Runde, darin je Spieler ein Eintrag
+const slot = () => "p-" + [...new TextEncoder().encode(mem.name.toLowerCase())].map(b => b.toString(16).padStart(2, "0")).join("");
 const doneKeys = () => Object.keys(mem.games).filter(isDone);
 const timed = (url, opt = {}) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); };
 let netOk = true;
@@ -56,8 +57,7 @@ async function post() {   // Ergebnisse, Wünsche und Rätselplan in einer Nachr
   const live = roundKey()[0], h = Object.fromEntries(doneKeys().filter(k => k[0] === live).sort(byRound).slice(-7).map(k => [k, pts(mem.games[k])]));
   const p = Object.fromEntries(Object.keys(mem.plans).filter(k => k[0] === live && !mem.plans[k].off).sort(byRound).slice(-3).map(k => [k, { i: mem.plans[k].i, at: mem.plans[k].at }]));
   const body = JSON.stringify({ v: 1, n: mem.name, at: Date.now(), h, w: mem.wish, p, u: packUsed() });
-  const now = await timed(topic(), { method: "POST", body }); if (!now.ok) throw new Error("HTTP " + now.status);
-  timed(topic() + "?delay=11h", { method: "POST", body }).catch(() => {});   // zweite Kopie: der Dienst löscht nach 12 Stunden
+  const now = await timed(CFG.server + space() + "/" + slot(), { method: "POST", headers: { "Content-Type": "application/json" }, body }); if (!now.ok) throw new Error("HTTP " + now.status);
 }
 async function send(key) {
   if (!mem.code || !mem.name || mem.sent[key] === mem.name || !isDone(key)) return;
@@ -66,9 +66,9 @@ async function send(key) {
 const takePlan = (key, p) => { const old = mem.plans[key]; if (old && (mem.games[key]?.r.length || (!old.off && old.at <= p.at))) return; mem.plans[key] = p; addUsed(p.i); };
 async function pull() {
   if (!mem.code) return;
-  const res = await timed(topic() + "/json?poll=1&since=all&sched=1", { cache: "no-store" }); if (!res.ok) throw new Error("HTTP " + res.status);
-  for (const line of (await res.text()).split("\n")) { try {
-    const m = JSON.parse(JSON.parse(line).message), n = String(m.n || "").trim().slice(0, 16); if (m.v !== 1 || !n || typeof m.h !== "object") continue;
+  const res = await timed(CFG.server + "export/" + space(), { cache: "no-store" }); if (!res.ok && res.status !== 404) throw new Error("HTTP " + res.status);   // 404: noch niemand hat gesendet
+  for (const m of res.ok ? Object.values((await res.json()).entries || {}) : []) { try {
+    const n = String(m.n || "").trim().slice(0, 16); if (m.v !== 1 || !n || typeof m.h !== "object") continue;
     const id = "=" + n.toLowerCase(), at = Number(m.at) || 0;
     for (const [k, p] of Object.entries(m.h)) { if (!okKey(k) || !okPts(p)) continue; const all = mem.friends[k] ??= {}; if (!all[id] || at >= all[id].at) all[id] = { n, p, at }; }
     if (m.w && id !== meId() && !(mem.wishes[id]?.at > at)) mem.wishes[id] = { n, at, ...cleanWish(m.w) };
@@ -295,7 +295,7 @@ function start() {
     el("label", { htmlFor: "name", textContent: "Spitzname" }), nameIn,
     codeIn ? el("label", { htmlFor: "code", textContent: "Rundencode" }) : null, codeIn,
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: g.r.length ? "Weiterspielen" : "Spielen", onclick: go })),
-    el("p", { className: "note", style: "margin-top:20px", textContent: "Spitzname, Punkte und Wünsche gehen an den öffentlichen Dienst ntfy.sh. Wer den Link der Runde hat, kann sie sehen." })
+    el("p", { className: "note", style: "margin-top:20px", textContent: "Spitzname, Punkte und Wünsche gehen an den öffentlichen Dienst mantledb.sh (USA). Wer den Link der Runde hat, kann sie sehen." })
   ].filter(Boolean)); show("panel");
 }
 function rank(key) {
