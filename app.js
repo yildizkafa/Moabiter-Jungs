@@ -20,6 +20,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } cat
 const clean = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
 const urlCode = clean(new URLSearchParams(location.search).get("r"));
 if (urlCode) mem.code = urlCode;
+const urlName = new URLSearchParams(location.hash.slice(1)).get("n");   // das Widget gibt den Spitznamen mit
+if (urlName && !mem.name) mem.name = urlName.trim().replace(/\s+/g, " ").slice(0, 16);
 const keepUrl = () => { if (mem.code) history.replaceState(null, "", location.pathname + "?r=" + mem.code); };
 keepUrl(); save();
 
@@ -55,6 +57,7 @@ const cleanWish = w => ({ f: (Array.isArray(w?.f) ? w.f : []).filter(k => Object
 const byRound = (a, b) => a.slice(1) - b.slice(1);
 async function post() {   // Ergebnisse, Wünsche und Rätselplan in einer Nachricht
   const live = roundKey()[0], h = Object.fromEntries(doneKeys().filter(k => k[0] === live).sort(byRound).slice(-7).map(k => [k, pts(mem.games[k])]));
+  for (const k of Object.keys(mem.friends).filter(k => k[0] === live && !h[k] && mem.friends[k][meId()]).sort(byRound).slice(-7)) h[k] = mem.friends[k][meId()].p;   // Runden von einem anderen Gerät behalten
   const p = Object.fromEntries(Object.keys(mem.plans).filter(k => k[0] === live && !mem.plans[k].off).sort(byRound).slice(-3).map(k => [k, { i: mem.plans[k].i, at: mem.plans[k].at }]));
   const body = JSON.stringify({ v: 1, n: mem.name, at: Date.now(), h, w: mem.wish, p, u: packUsed() });
   const now = await timed(CFG.server + space() + "/" + slot(), { method: "POST", headers: { "Content-Type": "application/json" }, body }); if (!now.ok) throw new Error("HTTP " + now.status);
@@ -73,6 +76,10 @@ async function pull() {
     for (const [k, p] of Object.entries(m.h)) { if (!okKey(k) || !okPts(p)) continue; const all = mem.friends[k] ??= {}; if (!all[id] || at >= all[id].at) all[id] = { n, p, at }; }
     if (m.w && id !== meId() && !(mem.wishes[id]?.at > at)) mem.wishes[id] = { n, at, ...cleanWish(m.w) };
     for (const [k, p] of Object.entries(m.p || {})) if (okKey(k) && okPlan(p)) takePlan(k, { i: p.i, at: p.at });
+    if (id === meId() && !playing) {   // eigene Runden von einem anderen Gerät oder aus dem Browser übernehmen
+      for (const [k, p] of Object.entries(m.h)) if (okKey(k) && okPts(p) && !mem.games[k]?.r.length && mem.plans[k]?.i.length === p.length) { mem.games[k] = { r: p.map(p => ({ p })), seen: p.length, wished: true }; mem.sent[k] = mem.name; }
+      if (!wishText(mem.wish)) mem.wish = cleanWish(m.w);
+    }
     if (typeof m.u === "string" && m.u.length < 2000) addUsed([...atob(m.u)].flatMap((c, j) => [0, 1, 2, 3, 4, 5, 6, 7].filter(b => c.charCodeAt(0) >> b & 1).map(b => j * 8 + b)));
   } catch { /* keine Ergebniszeile */ } }
   const keys = Object.keys(mem.friends).filter(k => k[0] === "D").sort(); for (const k of keys.slice(0, -40)) delete mem.friends[k];
@@ -253,7 +260,9 @@ function open() {   // passende Ansicht für die aktuelle Runde
 }
 const finish = () => game(round).wished ? result() : wishes();
 async function begin() {
-  if (!mem.plans[round] || (mem.plans[round].off && !game(round).r.length)) { $("panel").replaceChildren(el("h1", { textContent: "Rätsel werden gemischt …" }), el("p", { textContent: "Die Wünsche eurer Runde fließen ein." })); show("panel"); await ensurePlan(round); }
+  if (!mem.plans[round] || (mem.plans[round].off && !game(round).r.length)) { $("panel").replaceChildren(el("h1", { textContent: "Rätsel werden gemischt …" }), el("p", { textContent: "Die Wünsche eurer Runde fließen ein." })); at = ""; show("panel"); await ensurePlan(round); }
+  else if (!game(round).r.length) await pull().catch(() => {});
+  if (isDone(round)) return finish();
   puzzles = puzzlesOf(round); play();
 }
 /* Klickstrecke nach jeder Runde: Themen, Regionen, Schwierigkeit, freier Text */
@@ -279,7 +288,8 @@ function wishList() {
     el("div", { className: "row" }, el("button", { type: "button", className: "plain", textContent: "Meine ändern", onclick: wishes }), all.length ? el("button", { type: "button", className: "plain", textContent: "Alle kopieren", onclick: copy }) : null));
 }
 function start() {
-  at = "";
+  at = "start"; const key = round;
+  if (mem.name && mem.code && !game(key).r.length) pull().then(() => { if (at === "start" && !playing && round === key && isDone(key)) finish(); }).catch(() => {});
   const g = game(round), body = $("panel"), nameIn = el("input", { id: "name", maxLength: 16, value: mem.name, autocomplete: "nickname", enterKeyHint: "go" }), codeIn = mem.code ? null : el("input", { id: "code", maxLength: 40, autocapitalize: "none" });
   const go = () => { const n = nameIn.value.trim().replace(/\s+/g, " "), c = codeIn ? clean(codeIn.value) : mem.code; if (!n) { toast("Bitte einen Spitznamen eintragen"); return nameIn.focus(); } if (c.length < 8) { toast("Der Rundencode fehlt oder ist zu kurz"); return codeIn.focus(); } mem.name = n; mem.code = c; keepUrl(); save(); begin(); };
   nameIn.onkeydown = e => { if (e.key === "Enter") go(); };
@@ -291,7 +301,7 @@ function start() {
     installed() ? null : el("div", {}, el("h2", { textContent: "Zuerst als App ablegen" }), ios
       ? el("ol", {}, el("li", { textContent: "In Safari auf „Teilen“ tippen." }), el("li", { textContent: "„Zum Home-Bildschirm“ wählen." }), el("li", { textContent: "Das Symbol „Allesterwinski“ öffnen und dort spielen." }))
       : el("p", { textContent: "Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen." }),
-      el("p", { className: "note", textContent: "Browser und App speichern getrennt. Spiel deshalb immer am selben Ort." })),
+      el("p", { className: "note", textContent: "Fertige Runden siehst du mit demselben Spitznamen überall. Eine angefangene Runde bitte am selben Ort beenden." })),
     el("label", { htmlFor: "name", textContent: "Spitzname" }), nameIn,
     codeIn ? el("label", { htmlFor: "code", textContent: "Rundencode" }) : null, codeIn,
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: g.r.length ? "Weiterspielen" : "Spielen", onclick: go })),
@@ -313,14 +323,14 @@ function result() { const key = round; draw(key, true); sync(key).then(() => { i
 function draw(key, busy) {
   at = "result";
   const g = game(key), p = pts(g), test = key[0] === "T", scroll = $("panel").scrollTop;
-  const text = "Allesterwinski " + (test ? titleOf(key) : new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(+key.slice(1) * DAY))) + " " + squares(p) + " " + fmt(total(p)) + " Pkt";
+  const text = "Allesterwinski " + (test ? titleOf(key) : new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(+key.slice(1) * DAY))) + " " + squares(p) + " " + fmt(total(p)) + " Pkt\nMitspielen: " + location.origin + location.pathname + "?r=" + mem.code;
   const share = async () => { try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === "AbortError") return; } location.href = "https://wa.me/?text=" + encodeURIComponent(text); };
   $("panel").replaceChildren(...[
     el("p", { textContent: titleOf(key) }), el("p", { className: "big", textContent: fmt(total(p)) + " Punkte" }), el("p", { textContent: squares(p) }),
     el("h2", { textContent: test ? "Rangliste dieses Testlaufs" : "Rangliste heute" }), rank(key),
     el("p", { className: "note", style: "margin-top:8px", textContent: busy ? "Ergebnisse werden geladen …" : !netOk ? "Rangliste gerade nicht erreichbar. Dein Ergebnis ist gespeichert und wird beim nächsten Öffnen gesendet. (" + netWhy + ")" : others(key).length ? "" : "Noch kein Ergebnis von Freunden." }),
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Ergebnis teilen", onclick: share }), el("button", { type: "button", className: "plain", textContent: "Aktualisieren", onclick: result })),
-    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
+    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: g.r[i].d == null && g.r[i].ok == null ? "Auf einem anderen Gerät gespielt" : q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
     el("h2", { textContent: test ? "Alle Testläufe" : "Letzte 7 Tage" }), week(key),
     wishList(),
     test ? el("div", {}, el("h2", { textContent: "Testmodus" }), el("p", { className: "note", textContent: "Alle sehen im selben Testlauf dieselben Rätsel. Neue Wünsche wirken ab dem nächsten Testlauf, den noch niemand geöffnet hat. Nach dem Launch gibt es täglich um Mitternacht vier neue." }), el("div", { className: "row" },
