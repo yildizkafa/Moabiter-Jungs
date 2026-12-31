@@ -72,3 +72,14 @@ ol{padding-left:1.3em;margin:0 0 12px}
 .sort .name{flex:1;font-weight:600;line-height:1.2}
 .sort button{width:44px;height:44px;font-size:15px;opacity:.85}
 #submit{flex:1}
+
+/* Verlauf und Namenswahl */
+.history .scroll{overflow-x:auto}
+.history td{padding-left:10px;white-space:nowrap}
+.history td:first-child{padding-left:0}
+.history .n{font-weight:400}
+.history .top{color:var(--pin);font-weight:700}
+.history .head td{font-size:14px;color:var(--soft);max-width:96px;overflow:hidden;text-overflow:ellipsis}
+.history .head .me{color:var(--ink);font-weight:600}
+.history .sum td{font-weight:700}
+.link{appearance:none;background:none;border:0;padding:10px 4px;margin:-10px 0;font:inherit;color:var(--ink);text-decoration:underline}

@@ -56,8 +56,8 @@ const okPlan = p => p && Array.isArray(p.i) && (p.i.length === 3 || p.i.length =
 const cleanWish = w => ({ f: (Array.isArray(w?.f) ? w.f : []).filter(k => Object.hasOwn(FIELD, k)), g: (Array.isArray(w?.g) ? w.g : []).filter(g => REGION.includes(g)), l: Object.hasOwn(LEVEL, String(w?.l)) ? w.l : "", t: String(w?.t || "").slice(0, 200) });
 const byRound = (a, b) => a.slice(1) - b.slice(1);
 async function post() {   // Ergebnisse, Wünsche und Rätselplan in einer Nachricht
-  const live = roundKey()[0], h = Object.fromEntries(doneKeys().filter(k => k[0] === live).sort(byRound).slice(-7).map(k => [k, pts(mem.games[k])]));
-  for (const k of Object.keys(mem.friends).filter(k => k[0] === live && !h[k] && mem.friends[k][meId()]).sort(byRound).slice(-7)) h[k] = mem.friends[k][meId()].p;   // Runden von einem anderen Gerät behalten
+  const live = roundKey()[0], h = Object.fromEntries(doneKeys().filter(k => k[0] === live).sort(byRound).slice(-120).map(k => [k, pts(mem.games[k])]));
+  for (const k of Object.keys(mem.friends).filter(k => k[0] === live && !h[k] && mem.friends[k][meId()]).sort(byRound).slice(-120)) h[k] = mem.friends[k][meId()].p;   // Runden von einem anderen Gerät behalten
   const p = Object.fromEntries(Object.keys(mem.plans).filter(k => k[0] === live && !mem.plans[k].off).sort(byRound).slice(-3).map(k => [k, { i: mem.plans[k].i, at: mem.plans[k].at }]));
   const body = JSON.stringify({ v: 1, n: mem.name, at: Date.now(), h, w: mem.wish, p, u: packUsed() });
   const now = await timed(CFG.server + space() + "/" + slot(), { method: "POST", headers: { "Content-Type": "application/json" }, body }); if (!now.ok) throw new Error("HTTP " + now.status);
@@ -82,7 +82,7 @@ async function pull() {
     }
     if (typeof m.u === "string" && m.u.length < 2000) addUsed([...atob(m.u)].flatMap((c, j) => [0, 1, 2, 3, 4, 5, 6, 7].filter(b => c.charCodeAt(0) >> b & 1).map(b => j * 8 + b)));
   } catch { /* keine Ergebniszeile */ } }
-  const keys = Object.keys(mem.friends).filter(k => k[0] === "D").sort(); for (const k of keys.slice(0, -40)) delete mem.friends[k];
+  const keys = Object.keys(mem.friends).filter(k => k[0] === "D").sort(); for (const k of keys.slice(0, -400)) delete mem.friends[k];
   save();
 }
 let netWhy = "";
@@ -131,6 +131,13 @@ for (const k of Object.keys(mem.games)) { if (k[0] === "T" && mem.games[k].r.len
 save();
 const meId = () => "=" + mem.name.toLowerCase();
 const others = key => Object.entries(mem.friends[key] || {}).filter(([id]) => id !== meId()).map(([, x]) => ({ n: x.n, p: x.p, sum: total(x.p) }));
+
+/* Bekannte Mitspieler: einmal antippen statt tippen */
+const players = () => { const m = new Map(); for (const k of Object.keys(mem.friends).sort(byRound)) for (const [id, x] of Object.entries(mem.friends[k])) m.set(id, x.n); return [...m.values()].sort((a, b) => a.localeCompare(b, "de")); };
+function setName(n) {   // wechselt jemand zu einem anderen bekannten Spieler, beginnt dieses Gerät mit dessen Spielstand
+  if (mem.name && mem.name.toLowerCase() !== n.toLowerCase() && players().some(x => x.toLowerCase() === n.toLowerCase())) { mem.games = {}; mem.sent = {}; mem.wish = cleanWish(null); }
+  mem.name = n; save(); try { navigator.storage?.persist?.(); } catch { /* nicht unterstützt */ }
+}
 
 /* Karte */
 const world = [[-58, -170], [74, 180]], berlin = [[52.33, 13.08], [52.68, 13.77]], germany = [[47.2, 5.8], [55.1, 15.1]], areaOf = p => p?.k === "be" ? berlin : p?.k === "de" ? germany : world;
@@ -287,13 +294,18 @@ function wishList() {
   return el("div", {}, el("h2", { textContent: "Wünsche der Runde" }), all.length ? el("table", {}, ...all.map(w => el("tr", {}, el("td", {}, w.n, el("small", { textContent: wishText(w) }))))) : el("p", { className: "note", textContent: "Noch keine Wünsche." }),
     el("div", { className: "row" }, el("button", { type: "button", className: "plain", textContent: "Meine ändern", onclick: wishes }), all.length ? el("button", { type: "button", className: "plain", textContent: "Alle kopieren", onclick: copy }) : null));
 }
-function start() {
+function start(change) {
   at = "start"; const key = round;
-  if (mem.name && mem.code && !game(key).r.length) pull().then(() => { if (at === "start" && !playing && round === key && isDone(key)) finish(); }).catch(() => {});
-  const g = game(round), body = $("panel"), nameIn = el("input", { id: "name", maxLength: 16, value: mem.name, autocomplete: "nickname", enterKeyHint: "go" }), codeIn = mem.code ? null : el("input", { id: "code", maxLength: 40, autocapitalize: "none" });
-  const go = () => { const n = nameIn.value.trim().replace(/\s+/g, " "), c = codeIn ? clean(codeIn.value) : mem.code; if (!n) { toast("Bitte einen Spitznamen eintragen"); return nameIn.focus(); } if (c.length < 8) { toast("Der Rundencode fehlt oder ist zu kurz"); return codeIn.focus(); } mem.name = n; mem.code = c; keepUrl(); save(); begin(); };
-  nameIn.onkeydown = e => { if (e.key === "Enter") go(); };
-  const ios = /iPhone|iPad/.test(navigator.userAgent);
+  if (mem.code && !game(key).r.length) pull().then(() => { if (at !== "start" || playing || round !== key) return; if (mem.name && isDone(key)) return finish(); if (change !== "done" && !$("name")?.value) start("done"); }).catch(() => {});
+  drawStart(change === true);
+}
+function drawStart(change) {
+  const g = game(round), body = $("panel"), known = players(), asked = change || !mem.name, codeIn = mem.code ? null : el("input", { id: "code", maxLength: 40, autocapitalize: "none" });
+  const nameIn = asked ? el("input", { id: "name", maxLength: 16, autocomplete: "nickname", enterKeyHint: "go", placeholder: known.length ? "Neuer Name" : "" }) : null;
+  const go = n => { n = n.trim().replace(/\s+/g, " "); const c = codeIn ? clean(codeIn.value) : mem.code; if (!n) { toast("Bitte einen Spitznamen eintragen"); return nameIn.focus(); } if (c.length < 8) { toast("Der Rundencode fehlt oder ist zu kurz"); return codeIn.focus(); } mem.code = c; setName(n); keepUrl(); begin(); };
+  if (nameIn) nameIn.onkeydown = e => { if (e.key === "Enter") go(nameIn.value); };
+  const ios = /iPhone|iPad/.test(navigator.userAgent), past = history_(round, false);
+  const button = () => el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: g.r.length ? "Weiterspielen" : "Spielen", onclick: () => go(nameIn ? nameIn.value : mem.name) }));
   body.replaceChildren(...[
     round[0] === "T" ? el("div", {}, el("span", { className: "badge", textContent: titleOf(round) })) : null,
     el("h1", { textContent: "Allesterwinski" }),
@@ -302,11 +314,34 @@ function start() {
       ? el("ol", {}, el("li", { textContent: "In Safari auf „Teilen“ tippen." }), el("li", { textContent: "„Zum Home-Bildschirm“ wählen." }), el("li", { textContent: "Das Symbol „Allesterwinski“ öffnen und dort spielen." }))
       : el("p", { textContent: "Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen." }),
       el("p", { className: "note", textContent: "Fertige Runden siehst du mit demselben Spitznamen überall. Eine angefangene Runde bitte am selben Ort beenden." })),
-    el("label", { htmlFor: "name", textContent: "Spitzname" }), nameIn,
+    ...(asked ? [known.length ? el("h2", { textContent: "Wer bist du?" }) : null,
+      known.length ? el("div", { className: "chips" }, ...known.map(n => el("button", { type: "button", className: "chip", onclick: () => go(n) }, el("b", { textContent: n })))) : null,
+      el("label", { htmlFor: "name", textContent: known.length ? "Noch nicht dabei?" : "Spitzname" }), nameIn] : []),
     codeIn ? el("label", { htmlFor: "code", textContent: "Rundencode" }) : null, codeIn,
-    el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: g.r.length ? "Weiterspielen" : "Spielen", onclick: go })),
+    button(),
+    asked ? null : el("p", { className: "note", style: "margin-top:12px" }, "Du spielst als " + mem.name + ". ", g.r.length ? null : el("button", { type: "button", className: "link", textContent: "Anderer Name", onclick: () => drawStart(true) })),
+    past,
     el("p", { className: "note", style: "margin-top:20px", textContent: "Spitzname, Punkte und Wünsche gehen an den öffentlichen Dienst mantledb.sh (USA). Wer den Link der Runde hat, kann sie sehen." })
   ].filter(Boolean)); show("panel");
+}
+/* Verlauf: je Tag die Punkte aller Mitspieler, der Tagessieger ist hervorgehoben. withKey: auch die laufende Runde zeigen */
+let allDays = false;
+function history_(key, withKey) {
+  const names = new Map(), days = new Map(), put = (k, id, n, s) => { names.set(id, n); if (!days.has(k)) days.set(k, new Map()); days.get(k).set(id, s); };
+  const ok = k => k[0] === key[0] && (withKey ? +k.slice(1) <= +key.slice(1) : +k.slice(1) < +key.slice(1));
+  for (const [k, all] of Object.entries(mem.friends)) if (ok(k)) for (const [id, x] of Object.entries(all)) put(k, id, x.n, total(x.p));
+  if (mem.name) for (const k of doneKeys()) if (ok(k)) put(k, meId(), mem.name, total(pts(mem.games[k])));
+  if (!days.size) return null;
+  const sum = new Map(), wins = new Map(); for (const d of days.values()) { const top = Math.max(...d.values()); for (const [id, s] of d) { sum.set(id, (sum.get(id) || 0) + s); if (s === top && d.size > 1) wins.set(id, (wins.get(id) || 0) + 1); } }
+  const ids = [...names.keys()].sort((a, b) => sum.get(b) - sum.get(a)).slice(0, 5), keys = [...days.keys()].sort(byRound).reverse(), shown = allDays ? keys : keys.slice(0, 14);
+  const label = k => key[0] === "T" ? "Test " + k.slice(1) : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(+k.slice(1) * DAY));
+  const row = (title, cell, cls) => el("tr", { className: cls || "" }, el("td", { textContent: title }), ...ids.map(id => { const c = cell(id); return el("td", { className: "n" + (c.top ? " top" : ""), textContent: c.t }); }));
+  const box = el("div", { className: "history" }, el("h2", { textContent: "Verlauf" }), el("div", { className: "scroll" }, el("table", {},
+    el("tr", { className: "head" }, el("td"), ...ids.map(id => el("td", { className: "n" + (id === meId() ? " me" : ""), textContent: names.get(id) }))),
+    ...shown.map(k => { const d = days.get(k), top = Math.max(...d.values()); return row(label(k), id => d.has(id) ? { t: fmt(d.get(id)), top: d.size > 1 && d.get(id) === top } : { t: "–" }); }),
+    row("Gesamt", id => ({ t: fmt(sum.get(id)) }), "sum"), row("Tagessiege", id => ({ t: wins.get(id) || 0 })))),
+    keys.length > shown.length ? el("div", { className: "row" }, el("button", { type: "button", className: "plain", textContent: "Alle " + keys.length + " Tage zeigen", onclick: () => { allDays = true; box.replaceWith(history_(key, withKey)); } })) : null);
+  return box;
 }
 function rank(key) {
   const rows = [{ n: mem.name + " (du)", p: pts(game(key)), me: true }, ...others(key)].map(x => ({ ...x, sum: total(x.p) })).sort((a, b) => b.sum - a.sum), here = new Set(others(key).map(x => x.n.toLowerCase()));
@@ -332,6 +367,7 @@ function draw(key, busy) {
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Ergebnis teilen", onclick: share }), el("button", { type: "button", className: "plain", textContent: "Aktualisieren", onclick: result })),
     el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: g.r[i].d == null && g.r[i].ok == null ? "Auf einem anderen Gerät gespielt" : q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
     el("h2", { textContent: test ? "Alle Testläufe" : "Letzte 7 Tage" }), week(key),
+    history_(key, true),
     wishList(),
     test ? el("div", {}, el("h2", { textContent: "Testmodus" }), el("p", { className: "note", textContent: "Alle sehen im selben Testlauf dieselben Rätsel. Neue Wünsche wirken ab dem nächsten Testlauf, den noch niemand geöffnet hat. Nach dem Launch gibt es täglich um Mitternacht vier neue." }), el("div", { className: "row" },
       mem.run < TEST_RUNS ? el("button", { type: "button", className: "main", textContent: "Testlauf " + (mem.run + 1) + " starten", onclick: () => { mem.run++; save(); round = roundKey(); begin(); } }) : el("p", { textContent: "Alle Testläufe sind gespielt." }),
