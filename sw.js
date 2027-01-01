@@ -1,5 +1,5 @@
 // Netz zuerst, damit Updates sofort ankommen; ohne Netz die letzte Fassung der App. Karten und Rangliste werden nicht gespeichert.
-const CACHE = "wo-war-das", FILES = ["./", "style.css", "app.js", "config.js", "puzzles.js", "areas.js", "vendor/leaflet.js", "vendor/leaflet.css", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+const CACHE = "wo-war-das", FILES = ["./", "style.css", "app.js", "config.js", "puzzles.js", "wiki.js", "areas.js", "vendor/leaflet.js", "vendor/leaflet.css", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

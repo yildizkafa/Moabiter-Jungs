@@ -83,3 +83,4 @@ ol{padding-left:1.3em;margin:0 0 12px}
 .history .head .me{color:var(--ink);font-weight:600}
 .history .sum td{font-weight:700}
 .link{appearance:none;background:none;border:0;padding:10px 4px;margin:-10px 0;font:inherit;color:var(--ink);text-decoration:underline}
+.wiki{display:inline-block;padding:8px 0 6px;font-size:15px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ffffff73}

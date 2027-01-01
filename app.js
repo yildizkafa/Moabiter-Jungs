@@ -32,6 +32,9 @@ const roundKey = () => isLive() ? "D" + dayNo(today()) : "T" + mem.run;
 const item = id => { const [k, l, q, s, lat, lon, a, r, tags, v] = POOL[id]; return { id, k, l, q, s, lat, lon, a, r, tags, v }; };
 /* Vier Fragen von leicht nach schwer, spätere zählen mehr. Runden von früher haben drei zu je 1.000 */
 const MAX = [1000, 1500, 2000, 2500], need = key => mem.plans[key]?.i.length || 4, maxAt = (n, i) => n === 4 ? MAX[i] : 1000, isDone = key => game(key).r.length >= need(key);
+/* Ein weiterführender Link je Frage: Artikel der deutschen Wikipedia */
+const wikiTitle = q => window.WIKI?.[q.id] || q.s;
+const wikiLink = q => el("a", { className: "wiki", target: "_blank", rel: "noopener", href: "https://de.wikipedia.org/wiki/" + encodeURIComponent(wikiTitle(q).replace(/ /g, "_")).replace(/%2F/g, "/"), textContent: "Wikipedia: " + wikiTitle(q) });
 const puzzlesOf = key => mem.plans[key].i.map(item);
 /* Felder: Name, Bezeichnung im Rätsel, Beispiel, Grundgewicht */
 const FIELD = { st: ["Städte", "Stadt", "Wo liegt Almaty?", 26], la: ["Staaten und Regionen", "Fläche", "Wo liegt Kerala?", 17], na: ["Natur und Landschaft", "Natur", "Wo liegt die Taklamakan?", 10], hi: ["Historische Regionen", "Historisch", "Wo lag Mesopotamien?", 6], kr: ["Kriege und Schlachten", "Krieg", "Wo war Gaugamela?", 6], kk: ["Kalter Krieg und Politik", "Politik", "Wo liegt Area 51?", 5], ka: ["Unglücke und Katastrophen", "Unglück", "Wo sank die Estonia?", 6], an: ["Antike und Archäologie", "Antike", "Wo lag Babylon?", 6], ba: ["Bauwerke und Technik", "Technik", "Wo steht der Hoover-Damm?", 6], ku: ["Musik, Film, Literatur", "Kultur", "Wo steht Graceland?", 5], ti: ["Tierarten", "Tierart", "Wo lebt das Okapi?", 5], "rä": ["Rätselhafte Orte", "Rätselhaft", "Wo brennt der Gaskrater?", 6], sp: ["Sport", "Sport", "Wo steht das Maracanã?", 1], de: ["Orte in Deutschland", "Deutschland", "Wo liegt Quedlinburg?", 15], be: ["Berlin", "Berlin", "Wo liegt Lübars?", 17], so: ["Reihenfolgen", "Reihenfolge", "", 0] };
@@ -365,7 +368,7 @@ function draw(key, busy) {
     el("h2", { textContent: test ? "Rangliste dieses Testlaufs" : "Rangliste heute" }), rank(key),
     el("p", { className: "note", style: "margin-top:8px", textContent: busy ? "Ergebnisse werden geladen …" : !netOk ? "Rangliste gerade nicht erreichbar. Dein Ergebnis ist gespeichert und wird beim nächsten Öffnen gesendet. (" + netWhy + ")" : others(key).length ? "" : "Noch kein Ergebnis von Freunden." }),
     el("div", { className: "row" }, el("button", { type: "button", className: "main", textContent: "Ergebnis teilen", onclick: share }), el("button", { type: "button", className: "plain", textContent: "Aktualisieren", onclick: result })),
-    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: g.r[i].d == null && g.r[i].ok == null ? "Auf einem anderen Gerät gespielt" : q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) })), el("td", { className: "n", textContent: fmt(p[i]) })))),
+    el("h2", { textContent: "Deine Tipps" }), el("table", {}, ...puzzlesOf(key).map((q, i) => el("tr", {}, el("td", {}, q.s, el("small", { textContent: g.r[i].d == null && g.r[i].ok == null ? "Auf einem anderen Gerät gespielt" : q.k === "so" ? g.r[i].ok + " von 10 Paaren richtig" : q.a + " · " + missText(g.r[i].d) }), wikiLink(q)), el("td", { className: "n", textContent: fmt(p[i]) })))),
     el("h2", { textContent: test ? "Alle Testläufe" : "Letzte 7 Tage" }), week(key),
     history_(key, true),
     wishList(),

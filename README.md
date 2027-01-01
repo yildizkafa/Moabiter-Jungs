@@ -7,6 +7,7 @@ Vier Fragen am Tag: Orte auf der Satellitenkarte und Reihenfolgen, als Web-App f
 
 - `config.js`: Startdatum (`launch`), Haltezeit, Punkteformel. Ohne Startdatum läuft der Testmodus.
 - `puzzles.js`: Rätselpool. Neue Rätsel nur ans Ende setzen, die Position ist die Kennung.
+- `wiki.js`: Wikipedia-Artikel je Rätsel, falls er anders heißt als der Kurzname.
 - `areas.js`: Umrisse für volle Punkte (Natural Earth, gemeinfrei).
 - `app.js`, `style.css`, `index.html`: die App. `sw.js`: Offline-Start.
 
