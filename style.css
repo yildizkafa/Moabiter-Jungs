@@ -42,7 +42,7 @@ body:not(.playing) #cross{display:none}
 #panel label{display:block;font-weight:600;margin-top:16px;margin-bottom:6px}
 #panel input,#panel textarea{display:block;width:100%;min-height:48px;border-radius:12px;border:1.5px solid #ffffff66;background:var(--deep);padding:10px 14px;font-size:17px}
 #panel textarea{color:inherit;font-family:inherit;resize:none}
-#panel textarea::placeholder{color:var(--soft);opacity:.8}
+#panel textarea::placeholder,#panel input::placeholder{color:var(--soft);opacity:.8}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 table{width:100%;border-collapse:collapse}
 td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
@@ -88,3 +88,6 @@ ol{padding-left:1.3em;margin:0 0 12px}
 #panel .bonus h2{margin-top:0}
 .bonus p{margin:0}
 .bonus .row{margin-top:14px}
+.warn{margin:20px 0 0;padding:12px 14px;border:1.5px solid var(--pin);border-radius:12px;font-size:15px}
+.pick{flex-direction:column;margin-top:16px}
+.pick .chip{min-height:52px}

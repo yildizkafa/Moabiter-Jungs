@@ -142,13 +142,16 @@ const others = key => Object.entries(mem.friends[key] || {}).filter(([id]) => id
 /* Bonus: reihum beantwortet jede Woche einer eine Frage über sich, ab Sonntag raten die anderen. Woche "W2974" geht von Montag bis Sonntag */
 const BONUS = window.BONUS || [], BONUS_MAX = 1000;
 const okWeek = w => /^W\d{4}$/.test(w), weekOf = key => Math.floor((+key.slice(1) + 3) / 7), isSunday = key => (+key.slice(1) + 3) % 7 === 6;
-const okAsk = x => x && Number.isFinite(x.at) && !!BONUS[x.q] && (BONUS[x.q][2] ? Array.isArray(x.o) && [...x.o].sort().join("") === "01234" : Math.abs(x.lat) <= 86 && Math.abs(x.lon) <= 180);
+/* Vorgabe (q = Nummer) oder eigene Frage (c: Text q, Art k, Einträge v). Bei "wahl" ist der erste Eintrag richtig */
+const okOwn = c => c && typeof c.q === "string" && c.q.trim().length > 2 && c.q.length <= 120 && ["ort", "reihe", "wahl"].includes(c.k) && (c.k === "ort" || (Array.isArray(c.v) && (c.k === "reihe" ? c.v.length === 5 : c.v.length >= 2 && c.v.length <= 4) && c.v.every(t => typeof t === "string" && t.trim() && t.length <= 40)));
+const bonusDef = x => { if (x.c) return { k: x.c.k, mine: x.c.q, text: x.c.q, v: x.c.v, up: "Oben: Platz 1", down: "Unten: Platz 5" }; const b = BONUS[x.q]; return { k: b[2] ? "reihe" : "ort", mine: b[0], text: b[1].replace("{N}", nameOf(x.id)), v: b[2], up: b[3], down: b[4] }; };
+const okAsk = x => { if (!x || !Number.isFinite(x.at) || !(x.c ? okOwn(x.c) : BONUS[x.q])) return false; const k = x.c ? x.c.k : BONUS[x.q][2] ? "reihe" : "ort"; return k === "wahl" || (k === "reihe" ? Array.isArray(x.o) && [...x.o].sort().join("") === "01234" : Math.abs(x.lat) <= 86 && Math.abs(x.lon) <= 180); };
 const bonusOn = (id, key) => Object.values(mem.bonus[id] || {}).reduce((s, x) => s + (x.k === key ? x.p : 0), 0);
 const askOf = w => { const all = mem.asks[w] || {}, id = Object.keys(all).sort()[0]; return id ? { id, ...all[id] } : null; };
 const nameOf = id => { let n = id === meId() ? mem.name : id.slice(1); for (const k of Object.keys(mem.friends)) if (mem.friends[k][id]) n = mem.friends[k][id].n; return n; };
 function askedId(w) {   // wer in dieser Woche dran ist: alle, die zuletzt mitgespielt haben, reihum
   const from = (w - 2) * 7 - 3, ids = new Set([meId()]); for (const k of Object.keys(mem.friends)) if (k[0] === "D" && +k.slice(1) >= from) for (const id of Object.keys(mem.friends[k])) ids.add(id);
-  const list = [...ids].sort(); return list.length < 2 ? null : list[w % list.length];
+  const list = [...ids].sort(); return list.length < 2 ? null : list[(w - 2974 + 2) % list.length];
 }
 
 /* Bekannte Mitspieler: einmal antippen statt tippen */
@@ -345,7 +348,7 @@ function drawStart(change) {
     button(),
     asked ? null : el("p", { className: "note", style: "margin-top:12px" }, "Du spielst als " + mem.name + ". ", g.r.length ? null : el("button", { type: "button", className: "link", textContent: "Anderer Name", onclick: () => drawStart(true) })),
     past,
-    el("p", { className: "note", style: "margin-top:20px", textContent: "Spitzname, Punkte, Wünsche und Bonusantworten gehen an den öffentlichen Dienst mantledb.sh (USA). Wer den Link der Runde hat, kann sie sehen." })
+    el("p", { className: "note", style: "margin-top:20px", textContent: "Spitzname, Punkte, Wünsche und Bonusantworten gehen an den öffentlichen Dienst mantledb.sh (USA) und liegen dort unverschlüsselt. Wer den Link der Runde hat, kann sie lesen." })
   ].filter(Boolean)); show("panel");
 }
 /* Verlauf: je Tag die Punkte aller Mitspieler, der Tagessieger ist hervorgehoben. withKey: auch die laufende Runde zeigen */
@@ -387,47 +390,67 @@ function bonusCards(key) {
   const out = [], now = weekOf(key), open = isSunday(key) ? now : now - 1, ask = askOf("W" + open);
   if (ask && ask.id !== meId()) { const w = "W" + open, mine = mem.bonus[meId()]?.[w], n = nameOf(ask.id);
     out.push(mine ? bonusCard("Bonusfrage über " + n, fmt(mine.p) + " von " + fmt(BONUS_MAX) + " Punkten", button_("plain", "Auflösung ansehen", () => bonusReveal(w))) : bonusCard("Bonusfrage über " + n, "Bis zu " + fmt(BONUS_MAX) + " Extrapunkte für heute. Offen bis Samstag.", button_("main", "Bonusfrage raten", () => bonusGuess(w)))); }
-  if (ask && ask.id === meId()) { const got = Object.entries(mem.bonus).filter(([id, x]) => id !== meId() && x["W" + open]).map(([id, x]) => nameOf(id) + ": " + fmt(x["W" + open].p)).join(" · "); out.push(bonusCard("Deine Bonusfrage wird geraten", BONUS[ask.q][0] + " " + (got || "Noch hat niemand geraten."))); }
+  if (ask && ask.id === meId()) { const got = Object.entries(mem.bonus).filter(([id, x]) => id !== meId() && x["W" + open]).map(([id, x]) => nameOf(id) + ": " + fmt(x["W" + open].p)).join(" · "); out.push(bonusCard("Deine Bonusfrage wird geraten", bonusDef(ask).mine + " " + (got || "Noch hat niemand geraten."))); }
   if (!ask && open >= 2974 && askedId(open) === meId()) out.push(bonusCard("Du bist dran: eine Frage über dich", "Deine Antwort fehlt noch. Sobald sie da ist, raten die anderen.", button_("main", "Frage ansehen", () => bonusAsk("W" + open))));
   if (open !== now) { const w = "W" + now, next = askOf(w), who = next?.id || askedId(now);
-    if (who === meId()) out.push(next ? bonusCard("Deine Antwort ist gespeichert", BONUS[next.q][0] + " Die anderen raten ab Sonntag.", button_("plain", "Ändern", () => bonusAsk(w, next.q))) : bonusCard("Du bist dran: eine Frage über dich", "Die anderen raten deine Antwort ab Sonntag.", button_("main", "Frage ansehen", () => bonusAsk(w))));
-    else if (who) out.push(el("p", { className: "note", style: "margin-top:16px", textContent: next ? nameOf(who) + " hat die Bonusfrage beantwortet. Geraten wird ab Sonntag." : "Bonusfrage dieser Woche: " + nameOf(who) + " ist dran. Geraten wird ab Sonntag." })); }
+    if (who === meId()) out.push(next ? bonusCard("Deine Antwort ist gespeichert", bonusDef(next).mine + " Die anderen raten ab Sonntag.", button_("plain", "Ändern", () => next.c ? bonusOwn(w, next) : bonusAsk(w, next.q))) : bonusCard("Du bist dran: eine Frage über dich", "Die anderen raten deine Antwort ab Sonntag.", button_("main", "Frage ansehen", () => bonusAsk(w))));
+    else if (who) out.push(bonusCard("Bonusfrage über " + nameOf(who), (next ? nameOf(who) + " hat eine Frage über sich gestellt. Ab Sonntag könnt ihr sie erraten, für bis zu " + fmt(BONUS_MAX) + " Extrapunkte." : nameOf(who) + " stellt diese Woche eine Frage über sich. Ab Sonntag raten die anderen.") + " Jede Woche ist ein anderer dran.")); }
   return out;
 }
+const openNote = () => el("p", { className: "warn", textContent: "Achtung: Frage und Antwort liegen unverschlüsselt beim Dienst mantledb.sh. Jeder mit eurem Spiel-Link kann sie lesen. Schreib nichts hinein, was geheim bleiben soll, etwa Adressen, Passwörter oder Antworten auf Sicherheitsfragen." });
+const storeAsk = (w, x) => { (mem.asks[w] ??= {})[meId()] = { at: Date.now(), ...x }; mem.dirty = true; save(); toast("Gespeichert"); toResult(); };
+const spot = ll => ({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) });
 function bonusAsk(w, q) {
   at = ""; const used = new Set(Object.entries(mem.asks).filter(([k]) => k !== w).map(([, x]) => x[meId()]?.q)), ids = BONUS.map((_, i) => i).filter(i => !used.has(i)), from = ((w.slice(1) - 2974) * 3) % BONUS.length;
-  q ??= ids.find(i => i >= from) ?? ids[0] ?? 0; const b = BONUS[q], other = () => bonusAsk(w, ids[(ids.indexOf(q) + 1) % ids.length]);
-  const store = x => { (mem.asks[w] ??= {})[meId()] = { q, at: Date.now(), ...x }; mem.dirty = true; save(); toast("Gespeichert"); toResult(); };
-  const list = b[2] ? sortList(b[2], w + ":" + q, k => k) : null;
+  q ??= ids.find(i => i >= from) ?? ids[0] ?? 0; const b = BONUS[q], list = b[2] ? sortList(b[2], w + ":" + q, k => k) : null;
   $("panel").replaceChildren(...[el("p", { className: "note", textContent: "Bonusfrage über dich" }), el("h1", { className: "ask", textContent: b[0] }),
     el("p", { textContent: b[2] ? "Ziehe die fünf in deine Reihenfolge. Die anderen müssen sie später treffen." : "Zeig die Stelle auf der Karte. Die anderen müssen sie später finden." }),
     list && el("p", { className: "note end", textContent: b[3] }), list, list && el("p", { className: "note end", textContent: b[4] }),
-    el("div", { className: "row" }, button_("main", list ? "Speichern" : "Auf der Karte zeigen", () => list ? store({ o: [...list.children].map(r => r.k) }) : onMap("Bonusfrage über dich", b[0], "Stelle speichern", ll => store({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }), () => bonusAsk(w, q))), button_("plain", "Andere Frage", other), button_("plain", "Zurück", toResult)),
-    el("p", { className: "note", style: "margin-top:20px", textContent: "Die Antwort liegt beim Dienst mantledb.sh und ist für jeden mit eurem Spiel-Link lesbar. Nimm keine Orte, die geheim bleiben sollen, etwa deine heutige Wohnung." })].filter(Boolean)); show("panel");
+    el("div", { className: "row" }, button_("main", list ? "Speichern" : "Auf der Karte zeigen", () => list ? storeAsk(w, { q, o: [...list.children].map(r => r.k) }) : onMap("Bonusfrage über dich", b[0], "Stelle speichern", ll => storeAsk(w, { q, ...spot(ll) }), () => bonusAsk(w, q))), button_("plain", "Anderer Vorschlag", () => bonusAsk(w, ids[(ids.indexOf(q) + 1) % ids.length]))),
+    el("div", { className: "row" }, button_("plain", "Eigene Frage schreiben", () => bonusOwn(w)), button_("plain", "Zurück", toResult)), openNote()].filter(Boolean)); show("panel");
+}
+/* Eigene Frage: freier Text, Antwort als Ort, Reihenfolge oder Auswahl */
+function bonusOwn(w, old, draft) {
+  at = ""; const d = draft || { k: old?.c?.k || "wahl", q: old?.c?.q || "", v: { wahl: ["", "", "", ""], reihe: ["", "", "", "", ""], ...(old?.c?.v ? { [old.c.k]: [...old.c.v, "", "", ""].slice(0, old.c.k === "wahl" ? 4 : 5) } : {}) } };
+  const again = () => bonusOwn(w, old, d), KIND = { wahl: ["Text", "Andere wählen aus"], ort: ["Ort", "Nadel auf der Karte"], reihe: ["Reihenfolge", "Fünf Dinge sortieren"] };
+  const q = el("textarea", { id: "ownq", rows: 2, maxLength: 120, value: d.q, placeholder: "z. B. Welches Lied kann " + mem.name + " auswendig?", oninput: () => { d.q = q.value; } });
+  const field = (i, label, hint) => [el("label", { htmlFor: "own" + i, textContent: label }), el("input", { id: "own" + i, maxLength: 40, autocomplete: "off", value: d.v[d.k][i], placeholder: hint || "", oninput: e => { d.v[d.k][i] = e.target.value; } })];
+  const go = () => { const text = d.q.trim().replace(/\s+/g, " "); if (text.length < 3) { toast("Bitte die Frage eintragen"); return q.focus(); }
+    if (d.k === "ort") return onMap("Deine eigene Frage", text, "Stelle speichern", ll => storeAsk(w, { c: { q: text, k: "ort" }, ...spot(ll) }), again);
+    const v = d.v[d.k].map(t => t.trim().replace(/\s+/g, " ")), full = v.filter(Boolean); if (d.k === "wahl" && !v[0]) return toast("Die richtige Antwort fehlt"); if (d.k === "wahl" && full.length < 2) return toast("Mindestens eine falsche Antwort eintragen"); if (d.k === "reihe" && full.length < 5) return toast("Bitte alle fünf Plätze ausfüllen");
+    if (new Set(full.map(t => t.toLowerCase())).size < full.length) return toast("Zwei Einträge sind gleich"); storeAsk(w, { c: { q: text, k: d.k, v: full }, ...(d.k === "reihe" ? { o: [0, 1, 2, 3, 4] } : {}) }); };
+  $("panel").replaceChildren(...[el("p", { className: "note", textContent: "Bonusfrage über dich" }), el("h1", { className: "ask", textContent: "Eigene Frage" }), el("label", { htmlFor: "ownq", textContent: "Frage, so wie die anderen sie lesen" }), q,
+    el("h2", { textContent: "Art der Antwort" }), el("div", { className: "chips" }, ...Object.entries(KIND).map(([k, [name, sub]]) => el("button", { type: "button", className: "chip", ariaPressed: String(d.k === k), onclick: () => { d.k = k; again(); } }, el("b", { textContent: name }), el("small", { textContent: sub })))),
+    ...(d.k === "wahl" ? [...field(0, "Richtige Antwort"), ...field(1, "Falsche Antworten"), ...[2, 3].map(i => el("input", { maxLength: 40, autocomplete: "off", ariaLabel: "Falsche Antwort " + i, value: d.v.wahl[i], placeholder: "freiwillig", style: "margin-top:8px", oninput: e => { d.v.wahl[i] = e.target.value; } }))]
+      : d.k === "reihe" ? [0, 1, 2, 3, 4].flatMap(i => field(i, "Platz " + (i + 1))) : [el("p", { style: "margin-top:16px", textContent: "Die Stelle setzt du im nächsten Schritt auf der Karte." })]),
+    openNote(), el("div", { className: "row" }, button_("main", d.k === "ort" ? "Auf der Karte zeigen" : "Speichern", go), button_("plain", "Zurück", () => old ? toResult() : bonusAsk(w)))]); show("panel");
 }
 function onMap(kind, question, label, done, back) {
   task = { done, back }; items.clearLayers(); setPin(null); $("kind").textContent = kind; $("sum").textContent = ""; $("question").textContent = question; $("hint").textContent = "Tippen setzt die Nadel, 2 Sekunden halten gibt direkt ab.";
   $("submit").textContent = label; $("cancel").hidden = false; show("play"); map.invalidateSize(); mini.invalidateSize(); map.fitBounds(germany, { ...pad(), animate: false }); drawMini();
 }
 $("cancel").onclick = () => { const t = task; task = null; items.clearLayers(); pin = null; t ? t.back() : result(); };
-const bonusText = ask => BONUS[ask.q][1].replace("{N}", nameOf(ask.id));
 function bonusGuess(w) {
-  at = ""; const ask = askOf(w), b = BONUS[ask.q], kind = "Bonus · max. " + fmt(BONUS_MAX);
+  at = ""; const ask = askOf(w), b = bonusDef(ask), kind = "Bonus · max. " + fmt(BONUS_MAX);
   const store = x => { (mem.bonus[meId()] ??= {})[w] = { ...x, k: round }; mem.dirty = true; save(); post().catch(() => {}); bonusReveal(w); };
-  if (!b[2]) return onMap(kind, bonusText(ask), "Tipp abgeben", ll => { const d = km(ll, [ask.lat, ask.lon]), miss = d < 1 ? 0 : d; store({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), d: +miss.toFixed(3), p: Math.round(BONUS_MAX * Math.exp(-((miss / 100) ** .7))) }); }, result);
-  const rankOf = k => ask.o.indexOf(k), list = sortList(b[2], w + ":guess", rankOf);
-  $("panel").replaceChildren(el("p", { className: "note", textContent: kind }), el("h1", { className: "ask", textContent: bonusText(ask) }), el("p", { textContent: "Ziehe die fünf in die Reihenfolge, die " + nameOf(ask.id) + " gewählt hat." }), el("p", { className: "note end", textContent: b[3] }), list, el("p", { className: "note end", textContent: b[4] }),
+  if (b.k === "ort") return onMap(kind, b.text, "Tipp abgeben", ll => { const d = km(ll, [ask.lat, ask.lon]), miss = d < 1 ? 0 : d; store({ lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), d: +miss.toFixed(3), p: Math.round(BONUS_MAX * Math.exp(-((miss / 100) ** .7))) }); }, result);
+  if (b.k === "wahl") { const rnd = seeded(w + ":wahl"), order = b.v.map((_, i) => i).map(i => [rnd(), i]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    $("panel").replaceChildren(el("p", { className: "note", textContent: kind }), el("h1", { className: "ask", textContent: b.text }), el("p", { textContent: "Ein Tipp zählt sofort." }), el("div", { className: "chips pick" }, ...order.map(i => el("button", { type: "button", className: "chip", onclick: () => store({ i, p: i === 0 ? BONUS_MAX : 0 }) }, el("b", { textContent: b.v[i] })))), el("div", { className: "row" }, button_("plain", "Zurück", toResult))); return show("panel"); }
+  const rankOf = k => ask.o.indexOf(k), list = sortList(b.v, w + ":guess", rankOf);
+  $("panel").replaceChildren(el("p", { className: "note", textContent: kind }), el("h1", { className: "ask", textContent: b.text }), el("p", { textContent: "Ziehe die fünf in die Reihenfolge, die " + nameOf(ask.id) + " gewählt hat." }), el("p", { className: "note end", textContent: b.up }), list, el("p", { className: "note end", textContent: b.down }),
     el("div", { className: "row" }, button_("main", "Reihenfolge abgeben", () => { const o = [...list.children].map(r => r.k), ok = pairsOk(o.map(rankOf)); store({ o, ok, p: Math.round(BONUS_MAX * Math.max(0, (ok - 4) / 6)) }); }), button_("plain", "Zurück", toResult))); show("panel");
 }
 function bonusReveal(w) {
-  at = ""; const ask = askOf(w), b = BONUS[ask.q], x = mem.bonus[meId()][w];
-  if (b[2]) { $("panel").replaceChildren(...[el("p", { className: "note", textContent: "Auflösung der Bonusfrage" }), el("h1", { className: "ask", textContent: bonusText(ask) }), el("p", { className: "big", textContent: fmt(x.p) + " Punkte" }), x.o ? el("p", { textContent: x.ok + " von 10 Paaren richtig" }) : null, el("p", { className: "note end", textContent: b[3] }),
-      el("table", {}, ...ask.o.map((k, i) => { const mine = x.o ? x.o.indexOf(k) : -1; return el("tr", {}, el("td", { className: "k", textContent: i + 1 }), el("td", {}, b[2][k], mine < 0 ? null : el("small", { textContent: mine === i ? "✓ richtig" : "bei dir Platz " + (mine + 1) }))); })),
+  at = ""; const ask = askOf(w), b = bonusDef(ask), x = mem.bonus[meId()][w];
+  if (b.k === "wahl") { $("panel").replaceChildren(el("p", { className: "note", textContent: "Auflösung der Bonusfrage" }), el("h1", { className: "ask", textContent: b.text }), el("p", { className: "big", textContent: fmt(x.p) + " Punkte" }),
+      el("table", {}, ...b.v.map((t, i) => el("tr", { className: i ? "" : "me" }, el("td", {}, t, i === 0 ? el("small", { textContent: x.p ? "✓ richtig, dein Tipp" : "richtige Antwort" }) : x.i === i ? el("small", { textContent: "dein Tipp" }) : null)))), el("div", { className: "row" }, button_("main", "Zur Rangliste", toResult))); return show("panel"); }
+  if (b.k === "reihe") { $("panel").replaceChildren(...[el("p", { className: "note", textContent: "Auflösung der Bonusfrage" }), el("h1", { className: "ask", textContent: b.text }), el("p", { className: "big", textContent: fmt(x.p) + " Punkte" }), x.o ? el("p", { textContent: x.ok + " von 10 Paaren richtig" }) : null, el("p", { className: "note end", textContent: b.up }),
+      el("table", {}, ...ask.o.map((k, i) => { const mine = x.o ? x.o.indexOf(k) : -1; return el("tr", {}, el("td", { className: "k", textContent: i + 1 }), el("td", {}, b.v[k], mine < 0 ? null : el("small", { textContent: mine === i ? "✓ richtig" : "bei dir Platz " + (mine + 1) }))); })),
       el("div", { className: "row" }, button_("main", "Zur Rangliste", toResult))].filter(Boolean)); return show("panel"); }
   const goal = L.latLng(ask.lat, ask.lon), mine = x.lat == null ? null : L.latLng(near(L.latLng(x.lat, x.lon), ask.lon)); show("reveal"); items.clearLayers(); pin = null; onNext = toResult;
   L.marker(goal, { icon: icon("goal", 30), interactive: false }).addTo(items);
   if (mine) { L.polyline([mine, goal], { color: "#fff", weight: 3, dashArray: "6 7", interactive: false }).addTo(items); L.marker(mine, { icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], html: '<div class="pin"></div>' }), interactive: false }).addTo(items); }
-  $("kind").textContent = "Auflösung der Bonusfrage"; $("sum").textContent = ""; $("question").textContent = bonusText(ask); $("hint").textContent = ""; $("points").textContent = fmt(x.p) + " Punkte"; $("dist").textContent = mine ? missText(x.d) : ""; $("next").textContent = "Weiter";
+  $("kind").textContent = "Auflösung der Bonusfrage"; $("sum").textContent = ""; $("question").textContent = b.text; $("hint").textContent = ""; $("points").textContent = fmt(x.p) + " Punkte"; $("dist").textContent = mine ? missText(x.d) : ""; $("next").textContent = "Weiter";
   map.fitBounds(L.latLngBounds([mine || goal, goal]), { ...pad(), maxZoom: 14, animate: false });
 }
 function result() { const key = round; draw(key, true); sync(key).then(() => { if (!$("panel").hidden && round === key && at === "result") draw(key, false); }); }
